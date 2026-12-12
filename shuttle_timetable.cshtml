@@ -1,0 +1,107 @@
+@model EmployeeTransportApplication.Models.ShuttleTimetableIndexViewModel
+@{
+    var title = "Internal Shuttle Timetable";
+    var showSundayFirst = Model.Filters.Days == "sunday";
+    var pickupPoints = new[]
+    {
+        (Key: "MRV", Label: "MRV"),
+        (Key: "Paranur RS", Label: "Paranur RS"),
+        (Key: "Zero Point", Label: "Zero Point")
+    };
+    string? GetPickupKey(string? pointName)
+    {
+        var name = pointName?.Trim();
+        if (string.Equals(name, "MRV", StringComparison.OrdinalIgnoreCase))
+            return "MRV";
+        if (string.Equals(name, "Paranur RS", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(name, "Paranur Railway Station", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(name, "Paranur", StringComparison.OrdinalIgnoreCase))
+            return "Paranur RS";
+        if (string.Equals(name, "Zero Point", StringComparison.OrdinalIgnoreCase))
+            return "Zero Point";
+        return null;
+    }
+    ViewData["Title"] = title;
+}
+
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Employee Transport / @title</div>
+        <h1>@title</h1>
+        <div class="page-description">View the internal shuttle schedule by day.</div>
+    </div>
+</div>
+
+<section class="panel shuttle-timetable-panel">
+    <div class="panel-head">
+        <h3>@title</h3>
+    </div>
+    <div class="contract-timetable-tabs" role="tablist" aria-label="Timetable day group">
+        <button type="button" class="contract-timetable-tab" id="weekday-tab" role="tab" aria-controls="weekday-panel" aria-selected="@(!showSundayFirst ? "true" : "false")" data-timetable-tab="weekday-panel">Monday to Saturday</button>
+        <button type="button" class="contract-timetable-tab" id="sunday-tab" role="tab" aria-controls="sunday-panel" aria-selected="@(showSundayFirst ? "true" : "false")" data-timetable-tab="sunday-panel">Sunday</button>
+    </div>
+    <div class="table-wrap contract-timetable-wrap">
+            @if (Model.Rows.Count == 0)
+            {
+                <p class="empty-state">@(Model.HasSchedules ? "No shuttle schedules match the selected filters." : "No active Internal shuttle schedules are configured.")</p>
+            }
+            else
+            {
+                var scheduleGroups = new[]
+                {
+                    (Id: "weekday-panel", Days: new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }, Hidden: showSundayFirst),
+                    (Id: "sunday-panel", Days: new[] { "Sunday" }, Hidden: !showSundayFirst)
+                };
+                @foreach (var group in scheduleGroups)
+                {
+                    var schedules = Model.Rows
+                        .Where(schedule => string.IsNullOrWhiteSpace(schedule.FrequencyDays) ||
+                            EmployeeTransportApplication.Services.OperatingDays.Parse(schedule.FrequencyDays)
+                                .Any(day => group.Days.Contains(day, StringComparer.OrdinalIgnoreCase)))
+                        .ToList();
+                    <div id="@group.Id" class="contract-timetable-panel" role="tabpanel" aria-labelledby="@(group.Id == "weekday-panel" ? "weekday-tab" : "sunday-tab")" data-timetable-panel hidden="@group.Hidden">
+                        <table class="contract-timetable">
+                            <colgroup><col class="contract-timetable-pickup-column" /><col /></colgroup>
+                            <thead>
+                                <tr><th scope="col">Pickup</th><th scope="col">Departure times / drop</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var point in pickupPoints)
+                                {
+                                    var pointSchedules = schedules
+                                        .Where(schedule => GetPickupKey(schedule.FromEntity) == point.Key)
+                                        .OrderBy(schedule => schedule.DepartureTime)
+                                        .ToList();
+                                    <tr>
+                                        <th scope="row">@point.Label</th>
+                                        <td>
+                                            @if (pointSchedules.Count == 0)
+                                            {
+                                                <span class="timetable-no-service">—</span>
+                                            }
+                                            else
+                                            {
+                                                <div class="contract-timetable-times">
+                                                    @foreach (var schedule in pointSchedules)
+                                                    {
+                                                        <div class="contract-timetable-time">
+                                                            <strong>@schedule.DepartureTime.ToString("hh:mm tt")</strong>
+                                                            <span><span class="timetable-route-label">Drop:</span> @(schedule.ToEntity ?? "Not specified")</span>
+                                                            @if (schedule.ArrivalTime.HasValue)
+                                                            {
+                                                                <span class="contract-timetable-arrival">Arrival @schedule.ArrivalTime.Value.ToString("hh:mm tt")</span>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+</section>
