@@ -1,0 +1,207 @@
+@using Microsoft.EntityFrameworkCore
+@inject EmployeeTransportApplication.Data.TransportDbContext TransportDb
+@inject EmployeeTransportApplication.Services.CurrentEntityContext CurrentEntity
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Employee Transport</title>
+    <link rel="icon" href="~/images/favicon-m.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="~/favicon.ico" />
+    <link rel="apple-touch-icon" href="~/images/apple-touch-icon.png" />
+    <script>
+        (function () {
+            var stored = localStorage.getItem('employee-transport-theme');
+            var theme = stored === 'dark' || stored === 'light'
+                ? stored
+                : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/feedback.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/assessment-enhancements.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/source-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/WebApplication1.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/messages.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/design-system.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    @{
+        var activeKey = Context.Request.Query["key"].ToString();
+        var roles = User.Claims.Where(x => x.Type == System.Security.Claims.ClaimTypes.Role).Select(x => x.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var isCentralAdmin = roles.Contains("Central Admin");
+        var isOperationsAdmin = EmployeeTransportApplication.Services.EntitySelectionRules.IsOperationsAdministrator(User);
+        var isEntityAdmin = roles.Contains("Entity Admin") || isOperationsAdmin;
+        var isContractEmployee = roles.Contains("Contract Employee");
+        var effectiveMasterKey = string.IsNullOrEmpty(activeKey) ? "entities" : activeKey;
+        var masterNavigationItems = new[]
+        {
+            (Key: "entities", Label: "Entities", Icon: "icon-building"),
+            (Key: "locations", Label: "Locations", Icon: "icon-location"),
+            (Key: "boarding-points", Label: "Boarding points", Icon: "icon-stop"),
+            (Key: "routes", Label: "Routes", Icon: "icon-route"),
+            (Key: "route-mapping", Label: "Route and Bording Point mapping", Icon: "icon-link"),
+            (Key: "shuttle-timetable", Label: "Shuttle Time Table Master", Icon: "icon-calendar"),
+            (Key: "notification-templates", Label: "Notifications", Icon: "icon-chat"),
+            (Key: "vendors", Label: "Vendors", Icon: "icon-grid"),
+            (Key: "escalations", Label: "Escalations", Icon: "icon-alert"),
+            (Key: "complaints-feedback", Label: "Feedback & grievances", Icon: "icon-note"),
+            (Key: "statuses", Label: "Statuses", Icon: "icon-status"),
+            (Key: "users", Label: "Users", Icon: "icon-users"),
+            (Key: "user-role-mapping", Label: "User Role Mapping", Icon: "icon-master")
+        };
+        var entityChoices = await TransportDb.Entities.AsNoTracking()
+            .Where(x => x.IsActive && (x.Code == "MRV" || x.Code == "MSPT" || x.Name == "Mahindra Research Valley (MRV)" || x.Name == "Mahindra SUV Proving Track (MSPT)"))
+            .ToListAsync();
+        var mrvEntity = entityChoices.FirstOrDefault(x => string.Equals(x.Code, "MRV", StringComparison.OrdinalIgnoreCase) || x.Name.Contains("(MRV)", StringComparison.OrdinalIgnoreCase));
+        var msptEntity = entityChoices.FirstOrDefault(x => string.Equals(x.Code, "MSPT", StringComparison.OrdinalIgnoreCase) || x.Name.Contains("(MSPT)", StringComparison.OrdinalIgnoreCase));
+        var selectedEntity = entityChoices.FirstOrDefault(x => x.Id == CurrentEntity.EntityId);
+        var isShuttleTimetablePage = string.Equals(Context.Request.RouteValues["controller"]?.ToString(), "ShuttleTimetable", StringComparison.OrdinalIgnoreCase);
+        var resetSidebarPreference = Context.Session.GetString("employee-transport-sidebar-reset") == "true";
+        if (resetSidebarPreference)
+        {
+            Context.Session.Remove("employee-transport-sidebar-reset");
+        }
+    }
+    <div class="shell sidebar-collapsed" data-sidebar-reset="@resetSidebarPreference.ToString().ToLowerInvariant()">
+        <header class="topbar">
+            <button type="button" class="mobile-nav-toggle" data-mobile-nav-toggle aria-controls="application-sidebar" aria-expanded="false" aria-label="Open navigation">
+                <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+            </button>
+            <a class="brand" asp-controller="Home" asp-action="Index">
+                <img class="brand-logo" src="https://www.mahindra.com//sites/default/files/2025-07/mahindra-red-logo.webp" alt="Mahindra" />
+                <span><strong>Employee Transport</strong><small>MRV / MSPT operations</small></span>
+            </a>
+            <div class="topbar-spacer"></div>
+            @if (mrvEntity is not null && msptEntity is not null && EmployeeTransportApplication.Services.EntitySelectionRules.ShowsHeaderSwitch(User, isShuttleTimetablePage))
+            {
+                <form asp-controller="EntityContext" asp-action="Select" method="post" class="entity-switch-form" aria-label="Switch entity">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)" />
+                    <span class="entity-switch-caption">Entity</span>
+                    <div class="entity-switch" role="group" aria-label="Select MRV or MSPT">
+                        <button type="submit" name="entityId" value="@mrvEntity.Id" class="@(CurrentEntity.EntityId == mrvEntity.Id ? "selected" : "")" aria-pressed="@(CurrentEntity.EntityId == mrvEntity.Id ? "true" : "false")">MRV</button>
+                        <button type="submit" name="entityId" value="@msptEntity.Id" class="@(CurrentEntity.EntityId == msptEntity.Id ? "selected" : "")" aria-pressed="@(CurrentEntity.EntityId == msptEntity.Id ? "true" : "false")">MSPT</button>
+                    </div>
+                </form>
+            }
+            <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark theme" title="Switch to dark theme">
+                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" /></svg>
+            </button>
+            <div class="profile"><span class="avatar">@((User.Identity?.Name ?? "U")[..1].ToUpperInvariant())</span><span><strong>@(User.Identity?.Name ?? "User")</strong><small>@(roles.FirstOrDefault() ?? "Employee")</small></span><form class="logout-form" asp-controller="Login" asp-action="Logout" method="post"><button class="button small" type="submit">Logout</button></form></div>
+        </header>
+        <div class="layout">
+            <div class="mobile-nav-backdrop" data-mobile-nav-backdrop hidden></div>
+            <aside class="sidebar" id="application-sidebar">
+                <div class="sidebar-heading"><button type="button" data-sidebar-toggle aria-controls="application-sidebar" aria-label="Expand navigation" aria-expanded="false" title="Expand navigation">‹</button></div>
+                <div class="workspace-chip"><strong>@(isCentralAdmin ? "Central Admin" : isOperationsAdmin ? EmployeeTransportApplication.Services.EntitySelectionRules.OperationsAdminLabel(User) : isEntityAdmin ? "Entity Admin" : isContractEmployee ? "Contract Employee" : "Employee")</strong><span>@(selectedEntity?.Code ?? "No entity selected")</span></div>
+                <div class="side-label">Navigation</div>
+                <nav id="application-navigation" class="nav-list" aria-label="Application navigation">
+                    @if (User.IsInRole("Employee") && !isCentralAdmin)
+                    {
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Home" && Context.Request.RouteValues["action"]?.ToString() == "Index" ? "active" : "")" asp-controller="Home" asp-action="Index"><svg class="nav-icon"><use href="#icon-home" /></svg>My transport</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Requests" && Context.Request.RouteValues["action"]?.ToString() == "Status" ? "active" : "")" asp-controller="Requests" asp-action="Status"><svg class="nav-icon"><use href="#icon-clipboard" /></svg>Request status</a>
+                        @if (!isContractEmployee)
+                        {
+                            <a asp-controller="Requests" asp-action="New" asp-route-raiseOnBehalf="true"><svg class="nav-icon"><use href="#icon-plus" /></svg>Raise Request on Behalf</a>
+                        }
+                    }
+                    @if (isCentralAdmin)
+                    {
+                        <a asp-controller="CentralAdmin" asp-action="Index"><svg class="nav-icon"><use href="#icon-grid" /></svg>Route monitoring</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "UserAccess" ? "active" : "")" asp-controller="UserAccess" asp-action="Index"><svg class="nav-icon"><use href="#icon-users" /></svg>User Access</a>
+                        <a asp-controller="VehicleTracking" asp-action="All"><svg class="nav-icon"><use href="#icon-target" /></svg>All vehicle tracking</a>
+                        <a asp-controller="RouteProposals" asp-action="Review"><svg class="nav-icon"><use href="#icon-route" /></svg>Route change approvals</a>
+                        <a asp-controller="Integrations" asp-action="Health"><svg class="nav-icon"><use href="#icon-status" /></svg>Platform Health</a><a asp-controller="Integrations" asp-action="Health"><svg class="nav-icon"><use href="#icon-link" /></svg>Integrations</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "AdminFeedback" ? "active" : "")" asp-controller="AdminFeedback" asp-action="FeedbackDashboard"><svg class="nav-icon"><use href="#icon-note" /></svg>Feedback management</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Reports" ? "active" : "")" asp-controller="Reports" asp-action="Index"><svg class="nav-icon"><use href="#icon-list" /></svg>Reports &amp; events</a>
+                    }
+                    else if (isEntityAdmin)
+                    {
+                        @if (isOperationsAdmin)
+                        {
+                            <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Home" && Context.Request.RouteValues["action"]?.ToString() == "AdminDashboard" ? "active" : "")" asp-controller="Home" asp-action="AdminDashboard"><svg class="nav-icon"><use href="#icon-grid" /></svg>Dashboard</a>
+                            <a asp-controller="UserAccess" asp-action="Index"><svg class="nav-icon"><use href="#icon-users" /></svg>User access</a>
+                            <a asp-controller="RouteProposals" asp-action="Index"><svg class="nav-icon"><use href="#icon-route" /></svg>Route management</a>
+                            <a asp-controller="Integrations" asp-action="AdminHealth"><svg class="nav-icon"><use href="#icon-link" /></svg>Integration status</a>
+                        }
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Requests" && Context.Request.RouteValues["action"]?.ToString() == "Workbench" ? "active" : "")" asp-controller="Requests" asp-action="Workbench"><svg class="nav-icon"><use href="#icon-clipboard" /></svg>Request workbench</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "RouteCapacity" ? "active" : "")" asp-controller="RouteCapacity" asp-action="Index"><svg class="nav-icon"><use href="#icon-route" /></svg>Routes &amp; capacity</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "AdminFeedback" ? "active" : "")" asp-controller="AdminFeedback" asp-action="FeedbackDashboard"><svg class="nav-icon"><use href="#icon-note" /></svg>Feedback management</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Reports" ? "active" : "")" asp-controller="Reports" asp-action="Index"><svg class="nav-icon"><use href="#icon-list" /></svg>Reports</a>
+                    }
+                    else if (!isContractEmployee)
+                    {
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Home" && Context.Request.RouteValues["action"]?.ToString() == "AssignedRoute" ? "active" : "")" asp-controller="Home" asp-action="AssignedRoute"><svg class="nav-icon"><use href="#icon-grid" /></svg>My assigned route</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Requests" && Context.Request.RouteValues["action"]?.ToString() == "New" ? "active" : "")"
+                           asp-controller="Requests"
+                           asp-action="New">
+                            <svg class="nav-icon">
+                                <use href="#icon-plus" />
+                            </svg>
+                            New Request
+                        </a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "ShuttleBooking" ? "active" : "")" asp-controller="ShuttleBooking" asp-action="Index"><svg class="nav-icon"><use href="#icon-bus" /></svg>Shuttle booking</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "VehicleTracking" ? "active" : "")" asp-controller="VehicleTracking" asp-action="Index"><svg class="nav-icon"><use href="#icon-target" /></svg>Vehicle tracking</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Feedback" && Context.Request.RouteValues["action"]?.ToString() == "RaiseFeedback" ? "active" : "")" asp-controller="Feedback" asp-action="RaiseFeedback"><svg class="nav-icon"><use href="#icon-note" /></svg>Raise feedback</a>
+                        <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Feedback" && Context.Request.RouteValues["action"]?.ToString() != "RaiseFeedback" ? "active" : "")" asp-controller="Feedback" asp-action="MyFeedback"><svg class="nav-icon"><use href="#icon-list" /></svg>My feedback</a>
+                    }
+                    <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "ShuttleTimetable" ? "active" : "")" asp-controller="ShuttleTimetable" asp-action="Index" asp-route-type="Internal"><svg class="nav-icon"><use href="#icon-calendar" /></svg>Internal Shuttle Timetable</a>
+                </nav>
+                @if (isCentralAdmin)
+                {
+                    <div class="side-label master-menu-label">Master pages</div>
+                    <nav class="nav-list master-nav" aria-label="Master pages navigation">
+                        @foreach (var item in masterNavigationItems)
+                        {
+                            <a class="@(Context.Request.RouteValues["controller"]?.ToString() == "Masters" && effectiveMasterKey == item.Key ? "active" : "")" asp-controller="Masters" asp-action="Index" asp-route-key="@item.Key">
+                                <svg class="nav-icon"><use href="#@item.Icon" /></svg>@item.Label
+                            </a>
+                        }
+                    </nav>
+                }
+            </aside>
+            <main class="main" id="main-content" role="main" tabindex="-1">
+                @if (TempData["EntityError"] is string entityError)
+                {
+                    <p class="validation" role="alert">@entityError</p>
+                }
+                @if (CurrentEntity.EntityId is null)
+                {
+                    <p class="message-info" role="status">Choose MRV or MSPT to view route-related data.</p>
+                }
+                @RenderBody()
+                <footer class="app-footer">Employee Transport &middot; MRV / MSPT</footer>
+            </main>
+        </div>
+    </div>
+    <svg class="icon-sprite" aria-hidden="true">
+        <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></symbol>
+        <symbol id="icon-grid" viewBox="0 0 24 24"><circle cx="5" cy="5" r="1.5"/><circle cx="12" cy="5" r="1.5"/><circle cx="19" cy="5" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="19" r="1.5"/><circle cx="12" cy="19" r="1.5"/><circle cx="19" cy="19" r="1.5"/></symbol>
+        <symbol id="icon-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="1"/><path d="M9 4V2h6v2M8 9h8M8 13h8M8 17h5" /></symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8" /></symbol>
+        <symbol id="icon-bus" viewBox="0 0 24 24"><path d="M5 17h14V6c0-2-2-3-7-3S5 4 5 6zM3 17h18M7 17v3M17 17v3M5 10h14M7 14h.01M17 14h.01" /></symbol>
+        <symbol id="icon-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></symbol>
+        <symbol id="icon-note" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5" /></symbol>
+        <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 4zM8 9h8M8 13h5" /></symbol>
+        <symbol id="icon-master" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" /></symbol>
+        <symbol id="icon-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h3a4 4 0 0 0 4-4v-3a4 4 0 0 1 4-4" /></symbol>
+        <symbol id="icon-stop" viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3" /></symbol>
+        <symbol id="icon-location" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z"/><circle cx="12" cy="9" r="2.5" /></symbol>
+        <symbol id="icon-link" viewBox="0 0 24 24"><path d="m9 15 6-6M7 17H5a3 3 0 0 1 0-6h4M17 7h2a3 3 0 0 1 0 6h-4" /></symbol>
+        <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M8 3v4M16 3v4M4 9h16M8 13h3M8 16h6" /></symbol>
+        <symbol id="icon-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></symbol>
+        <symbol id="icon-building" viewBox="0 0 24 24"><path d="M5 21V4h14v17M3 21h18M8 8h2M14 8h2M8 12h2M14 12h2M8 16h2M14 16h2" /></symbol>
+        <symbol id="icon-alert" viewBox="0 0 24 24"><path d="m12 3 9 17H3zM12 9v5M12 17h.01" /></symbol>
+        <symbol id="icon-status" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6" /></symbol>
+        <symbol id="icon-users" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5" /><circle cx="17" cy="9" r="2.5"/><path d="M15 20c.3-2 2-4 4-4" /></symbol>
+        <symbol id="icon-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2h-3a3 3 0 0 0 0 6h3v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><circle cx="15.5" cy="12" r="1" /></symbol>
+    </svg>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
