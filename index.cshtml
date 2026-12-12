@@ -1,0 +1,327 @@
+@model EmployeeTransportApplication.Models.LoginViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Sign in";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in - Employee Transport</title>
+    <link rel="icon" href="~/images/favicon-m.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="~/favicon.ico" />
+    <link rel="apple-touch-icon" href="~/images/apple-touch-icon.png" />
+    <script>
+        (function () {
+            var stored = localStorage.getItem('employee-transport-theme');
+            var theme = stored === 'dark' || stored === 'light'
+                ? stored
+                : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        :root { --login-red: #E31837; --login-ink: #231F20; --login-muted: #68696B; --login-ground: #E6E7E8; --login-line: #C9CBCD; --login-soft-red: #FCEBED; --login-soft-green: #EAF2EC; }
+        * { box-sizing: border-box; }
+        body { min-height: 100vh; margin: 0; padding: 32px 20px; background: var(--login-ground); color: var(--login-ink); font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; }
+        .login-frame { width: min(900px, 100%); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(270px, .9fr); background: #fff; border: 1px solid var(--login-line); border-top: 4px solid var(--login-red); border-radius: 5px; box-shadow: 0 1px 2px #231f2014, 0 8px 24px #231f200d; overflow: hidden; }
+        .login-main, .login-aside { padding: clamp(22px, 4vw, 42px); }
+        .login-aside { padding: clamp(22px, 3vw, 34px); background: #F6F6F6; border-left: 1px solid var(--login-line); }
+        .login-brand { display: block; width: 184px; max-width: 100%; height: auto; margin-bottom: 28px; object-fit: contain; }
+        .login-kicker { color: var(--login-red); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+        .login-theme-toggle { position: fixed; top: 20px; right: 20px; z-index: 20; }
+        .login-main h1 { max-width: 430px; margin: 12px 0 9px; font-family: "QuantumRise GX", "Segoe UI", system-ui, sans-serif; font-size: 23px; font-weight: 700; line-height: 1.2; }
+        .login-main p, .login-aside p { color: var(--login-muted); font-size: 12px; line-height: 1.6; }
+        .login-button { width: 100%; min-height: 44px; margin-top: 20px; }
+        .login-frame .button.primary { background: var(--login-red); border-color: var(--login-red); color: #FFFFFF; }
+        .login-frame .button.primary:hover { background: var(--login-red); border-color: var(--login-red); }
+        .login-method-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; color: var(--login-muted); font-size: 10px; }
+        .login-method-divider::before, .login-method-divider::after { content: ""; height: 1px; flex: 1; background: #E1E1E1; }
+        .login-form { display: grid; gap: 12px; }
+        .login-form .field { display: grid; gap: 6px; }
+        .login-form label { font-size: 13px; font-weight: 650; }
+        .login-form input { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--login-line); border-radius: 4px; color: var(--login-ink); background: #fff; }
+        .login-form input:focus { outline: 3px solid #E3183757; outline-offset: 2px; border-color: var(--login-red); }
+        .login-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+        .login-form-actions .button { min-width: 110px; min-height: 44px; }
+        .login-help { border: 0; padding: 0; background: transparent; color: var(--login-red); font-size: 11px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+        .login-policy { margin-top: 17px; padding-top: 14px; border-top: 1px solid #E6E6E6; color: var(--login-muted); font-size: 10px !important; line-height: 1.6 !important; }
+        .login-success { margin-top: 14px; padding: 10px 13px; border: 1px solid #B9D9C0; border-left: 4px solid #2E7D32; border-radius: 3px; background: var(--login-soft-green); color: #245B2A; font-size: 12px; }
+        .login-error { margin-top: 14px; padding: 10px 13px; border: 1px solid #E4CDA2; border-left: 4px solid #A36B13; border-radius: 3px; background: #FFF4E2; color: #604516; font-size: 11px; }
+        .login-error[hidden] { display: none; }
+        .validation-summary-errors { margin-top: 14px; padding: 10px 13px; border: 1px solid #E8B8C0; border-left: 4px solid var(--login-red); border-radius: 3px; background: var(--login-soft-red); color: #8E1C2D; font-size: 11px; }
+        .login-aside h2 { margin: 0 0 13px; font-family: "QuantumRise GX", "Segoe UI", system-ui, sans-serif; font-size: 15px; font-weight: 700; line-height: 1.2; }
+        .stat-line { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid #E1E1E1; font-size: 11px; }
+        .stat-line span { color: var(--login-muted); }
+        .stat-line strong { text-align: right; font-weight: 650; }
+        .login-aside .login-policy { margin-top: 20px; }
+        /* Desktop: two-column login card matching the wide wireframe. */
+        @@media (min-width: 1025px) {
+            body { padding: 32px 20px; }
+            .login-frame { max-width: 900px; }
+        }
+        /* Tablet: retain both sections while reducing spacing for narrower screens. */
+        @@media (min-width: 621px) and (max-width: 1024px) {
+            body { padding: 24px 16px; }
+            .login-frame { width: min(760px, 100%); grid-template-columns: minmax(0, 1fr) minmax(230px, .8fr); }
+            .login-main, .login-aside { padding: 28px; }
+            .login-main h1 { font-size: 21px; }
+            .login-main p, .login-aside p { font-size: 11px; }
+            .stat-line { font-size: 10px; }
+        }
+        /* Mobile: stack the form and role information for narrow screens. */
+        @@media (max-width: 620px) {
+            body { display: block; padding: 18px 13px 28px; }
+            .login-frame { width: 100%; grid-template-columns: 1fr; }
+            .login-main, .login-aside { padding: 24px 22px; }
+            .login-aside { border-left: 0; border-top: 1px solid var(--login-line); }
+            .login-brand { width: 164px; margin-bottom: 22px; }
+            .login-main h1 { font-size: 20px; }
+            .login-main p, .login-aside p { font-size: 11px; }
+            .login-form-actions { align-items: stretch; }
+            .login-form-actions .button { flex: 1; }
+            .login-help { max-width: 90px; text-align: left; }
+        }
+        .mfa-backdrop { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: #231f2099; z-index: 10; }
+        .mfa-backdrop[hidden] { display: none; }
+        .mfa-dialog { width: min(420px, 100%); padding: 28px; border-top: 4px solid var(--login-red); border-radius: 5px; background: #fff; box-shadow: 0 12px 40px #231f2040; }
+        .mfa-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+        .mfa-dialog p { margin: 0 0 18px; color: var(--login-muted); line-height: 1.5; }
+        .mfa-code { display: flex; gap: 7px; }
+        .mfa-code input { width: 100%; min-height: 46px; padding: 0; text-align: center; font-size: 18px; font-weight: 700; }
+        .mfa-error { min-height: 18px; margin: 10px 0; color: #8E1C2D; font-size: 11px; }
+        .mfa-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .mfa-resend { border: 0; padding: 0; background: transparent; color: var(--login-red); font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+        .mfa-resend:disabled { color: var(--login-muted); cursor: default; text-decoration: none; }
+    </style>
+    <link rel="stylesheet" href="~/css/source-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/messages.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/design-system.css" asp-append-version="true" />
+</head>
+<body>
+    <button type="button" class="theme-toggle login-theme-toggle" data-theme-toggle aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" /></svg>
+    </button>
+    <div class="login-page">
+        <aside class="login-brand-panel">
+            <div class="login-brand-top">
+                <img src="https://www.mahindra.com//sites/default/files/2025-07/mahindra-red-logo.webp" alt="Mahindra" class="login-logo" />
+                <span>Employee Transport</span>
+            </div>
+            <div class="login-brand-art" aria-hidden="true"></div>
+            <div class="login-brand-mid">
+                <h2>Reliable transport, organized for every Mahindra campus.</h2>
+                <p>Manage routes, boarding points, and allocation requests from one place.</p>
+            </div>
+            <div class="login-brand-bottom">
+                <div class="login-brand-rule"></div>
+                Mahindra Rise &middot; Employee Transport Management
+            </div>
+        </aside>
+        <main class="login-form-panel">
+            <div class="login-card" aria-labelledby="loginTitle">
+                <h1 id="loginTitle">Sign in</h1>
+                <p class="lede">Access is resolved from your employee record and assigned role.</p>
+                @if (TempData["LoginMessage"] is string loginMessage)
+                {
+                    <div class="login-success" role="status">@loginMessage</div>
+                }
+                @if (TempData["LoginError"] is string loginError)
+                {
+                    <div class="login-error" role="alert">@loginError</div>
+                }
+                <div id="loginError" class="login-error" role="alert" hidden></div>
+                <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
+                <a asp-controller="Login" asp-action="SSOLogin" class="button primary login-sso">Continue with Mahindra SSO</a>
+                <div class="login-method-divider">or use employee credentials</div>
+                <form id="loginForm" class="login-form" asp-action="Index" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+                    <div class="login-field">
+                        <label asp-for="UserNameOrToken">Corporate email or Employee ID</label>
+                        <div class="input-shell">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 6l8 7 8-7" /></svg>
+                            <input asp-for="UserNameOrToken" autocomplete="username" autofocus />
+                        </div>
+                        <span asp-validation-for="UserNameOrToken"></span>
+                    </div>
+                    <div class="login-field">
+                        <label asp-for="Password">Password</label>
+                        <div class="input-shell">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                            <input asp-for="Password" autocomplete="current-password" />
+                            <button type="button" class="password-toggle" data-password-toggle aria-label="Show password" aria-pressed="false">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                            </button>
+                        </div>
+                        <span asp-validation-for="Password"></span>
+                    </div>
+                    <div class="login-form-actions"><a asp-controller="ForgotPassword" asp-action="Index" class="login-help">Forgot password?</a></div>
+                    <button type="submit" class="button primary login-button">Sign in</button>
+                </form>
+                <div class="login-policy">Use of this application is restricted to approved employees and authorized administrators. Contact Central IT for password recovery or access issues.</div>
+            </div>
+        </main>
+    </div>
+    <div id="mfaDialog" class="mfa-backdrop" hidden>
+        <section class="mfa-dialog" role="dialog" aria-modal="true" aria-labelledby="mfaTitle">
+            <h2 id="mfaTitle">Verify your sign-in</h2>
+            <p id="mfaMessage">Enter the six-digit code sent to your registered mobile number and email.</p>
+            <form id="mfaForm" class="login-form">
+                @Html.AntiForgeryToken()
+                <input id="mfaChallengeId" name="challengeId" type="hidden" />
+                <fieldset class="mfa-code-field">
+                    <legend>Verification code</legend>
+                    <div class="mfa-code">
+                        @for (var index = 0; index < 6; index++)
+                        {
+                            <label for="mfa-digit-@index"><span>Digit @(index + 1)</span><input id="mfa-digit-@index" class="mfa-digit" inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="one-time-code" /></label>
+                        }
+                    </div>
+                </fieldset>
+                <div id="mfaError" class="mfa-error" role="alert"></div>
+                <div class="mfa-actions">
+                    <button id="mfaResend" class="mfa-resend" type="button">Resend code</button>
+                    <button id="mfaVerify" class="button primary" type="submit">Verify and continue</button>
+                </div>
+                <div id="mfaTimer" class="login-policy"></div>
+            </form>
+        </section>
+    </div>
+    <script>
+        (() => {
+            document.querySelectorAll('#loginForm .login-field').forEach((field) => {
+                const control = field.querySelector('input');
+                if (!control) return;
+
+                const sync = () => field.classList.toggle('is-filled', control.value.trim() !== '');
+                sync();
+                control.addEventListener('focus', () => field.classList.add('is-active'));
+                control.addEventListener('blur', () => { field.classList.remove('is-active'); sync(); });
+                control.addEventListener('input', sync);
+                control.addEventListener('change', sync);
+            });
+
+            const passwordToggle = document.querySelector('[data-password-toggle]');
+            const passwordInput = document.querySelector('#loginForm input[name="Password"]');
+            if (passwordToggle && passwordInput instanceof HTMLInputElement) {
+                passwordToggle.addEventListener('click', () => {
+                    const show = passwordInput.type === 'password';
+                    passwordInput.type = show ? 'text' : 'password';
+                    passwordInput.classList.toggle('password-visible', show);
+                    passwordToggle.setAttribute('aria-pressed', String(show));
+                    passwordToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                });
+            }
+
+            const loginForm = document.getElementById('loginForm');
+            const mfaForm = document.getElementById('mfaForm');
+            const dialog = document.getElementById('mfaDialog');
+            const challenge = document.getElementById('mfaChallengeId');
+            const message = document.getElementById('mfaMessage');
+            const error = document.getElementById('mfaError');
+            const digits = [...document.querySelectorAll('.mfa-digit')];
+            const resend = document.getElementById('mfaResend');
+            const timer = document.getElementById('mfaTimer');
+            const loginError = document.getElementById('loginError');
+            let resendTimer;
+
+            const request = async (url, form) => {
+                const response = await fetch(url, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                return await response.json();
+            };
+
+            const startTimer = () => {
+                clearInterval(resendTimer);
+                let seconds = 30;
+                resend.disabled = true;
+                timer.textContent = `You can request another code in ${seconds} seconds.`;
+                resendTimer = setInterval(() => {
+                    seconds--;
+                    if (seconds <= 0) {
+                        clearInterval(resendTimer);
+                        resend.disabled = false;
+                        timer.textContent = '';
+                    } else {
+                        timer.textContent = `You can request another code in ${seconds} seconds.`;
+                    }
+                }, 1000);
+            };
+
+            digits.forEach((input, index) => input.addEventListener('input', () => {
+                input.value = input.value.replace(/\D/g, '').slice(-1);
+                if (input.value && digits[index + 1]) digits[index + 1].focus();
+            }));
+            digits.forEach((input, index) => input.addEventListener('keydown', event => {
+                if (event.key === 'Backspace' && !input.value && digits[index - 1]) digits[index - 1].focus();
+            }));
+
+            loginForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                error.textContent = '';
+                const loginSummary = document.querySelector('.validation-summary-errors');
+                const successMessage = document.querySelector('.login-success');
+                if (loginSummary) loginSummary.textContent = '';
+                loginError.textContent = '';
+                loginError.hidden = true;
+                if (successMessage) successMessage.hidden = true;
+                const button = loginForm.querySelector('button[type="submit"]');
+                button.disabled = true;
+                try {
+                    const result = await request(loginForm.action, loginForm);
+                    if (!result.success) {
+                        const message = result.message || 'Invalid user name or password.';
+                        loginError.textContent = message;
+                        loginError.hidden = false;
+                        return;
+                    }
+                    if (!result.requiresMfa) {
+                        window.location.assign(result.redirectUrl);
+                        return;
+                    }
+                    challenge.value = result.challengeId;
+                    message.textContent = result.message;
+                    dialog.hidden = false;
+                    digits[0].focus();
+                    startTimer();
+                } catch {
+                    const message = 'Sign-in is temporarily unavailable. Please try again.';
+                    loginError.textContent = message;
+                    loginError.hidden = false;
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            mfaForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                error.textContent = '';
+                const otp = digits.map(input => input.value).join('');
+                if (otp.length !== 6) { error.textContent = 'Enter all six digits.'; return; }
+                const verifyButton = document.getElementById('mfaVerify');
+                verifyButton.disabled = true;
+                const otpInput = document.createElement('input');
+                otpInput.name = 'otp'; otpInput.value = otp; mfaForm.appendChild(otpInput);
+                try {
+                    const result = await request('@Url.Action("VerifyMfa", "Login")', mfaForm);
+                    if (result.success) window.location.assign(result.redirectUrl);
+                    else { error.textContent = result.message; digits.forEach(input => input.value = ''); digits[0].focus(); }
+                } catch { error.textContent = 'Verification is temporarily unavailable. Please try again.'; }
+                finally { otpInput.remove(); verifyButton.disabled = false; }
+            });
+
+            resend.addEventListener('click', async () => {
+                error.textContent = '';
+                const result = await request('@Url.Action("ResendMfa", "Login")', mfaForm);
+                if (result.success) { message.textContent = result.message; startTimer(); }
+                else error.textContent = result.message;
+            });
+        })();
+    </script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>
