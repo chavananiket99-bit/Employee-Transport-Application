@@ -1,0 +1,310 @@
+@model EmployeeTransportApplication.Models.ShuttleBookingIndexViewModel
+@{
+    ViewData["Title"] = "Shuttle booking";
+    var error = TempData["Error"] as string;
+}
+
+<div class="page-top shuttle-page-top">
+    <div>
+        <div class="breadcrumb">Employee Transport / Shuttle Booking</div>
+        <h1>Shuttle booking</h1>
+        <p class="page-description">View your Interim shuttle bookings or book a new trip.</p>
+    </div>
+    @if (Model.CanBookInterim)
+    {
+        <div class="page-actions">
+            <button type="button" class="button primary" id="open-shuttle-booking" aria-haspopup="dialog" aria-controls="shuttle-booking-dialog">Book shuttle</button>
+        </div>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="status">@success</div>
+}
+@if (!Model.OpenBooking && error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (Model.CanBookInterim)
+{
+<dialog class="panel shuttle-booking-dialog" id="shuttle-booking-dialog" aria-labelledby="shuttle-booking-title" data-reopen="@(Model.OpenBooking ? "true" : "false")">
+    <div class="panel-head">
+        <h2 id="shuttle-booking-title">Book an Interim shuttle</h2>
+        <form method="dialog" id="close-shuttle-booking">
+            <button type="submit" class="button small" aria-label="Close booking dialog">Close</button>
+        </form>
+    </div>
+    <div class="panel-body">
+        @if (Model.OpenBooking && error is not null)
+        {
+            <div class="alert alert-danger" role="alert" tabindex="-1" data-booking-error>@error</div>
+        }
+        <p class="shuttle-booking-policy">Booking opens at 4:00 PM two days before travel and closes 10 minutes before departure. Bookings are approved immediately when enough seats are available for the group.</p>
+        <form asp-action="Index" method="get" class="form-grid shuttle-booking-filter">
+            <input type="hidden" name="openBooking" value="true" />
+            <div class="field">
+                <label for="service-date">Travel day</label>
+                <select id="service-date" name="serviceDate" onchange="this.form.submit()">
+                    @foreach (var offset in new[] { 1, 2 })
+                    {
+                        var day = DateOnly.FromDateTime(DateTime.Today.AddDays(offset));
+                        <option value="@day.ToString("yyyy-MM-dd")" selected="@(Model.ServiceDate == day ? "selected" : null)">@day.ToString("dddd, dd MMM yyyy")</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="from-entity">Pickup Entity</label>
+                <select id="from-entity" name="fromEntityId">
+                    <option value="">Select Entity</option>
+                    @foreach (var entity in Model.InterimEntities)
+                    {
+                        var entityCode = entity.Name.Contains("(MRV)", StringComparison.OrdinalIgnoreCase) ? "MRV" : "MSPT";
+                        <option value="@entity.Id" data-entity-code="@entityCode" selected="@(Model.FromEntityId == entity.Id ? "selected" : null)">@entity.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="to-entity">Drop Entity</label>
+                <select id="to-entity" name="toEntityId">
+                    <option value="">Select Entity</option>
+                    @foreach (var entity in Model.InterimEntities)
+                    {
+                        var entityCode = entity.Name.Contains("(MRV)", StringComparison.OrdinalIgnoreCase) ? "MRV" : "MSPT";
+                        <option value="@entity.Id" data-entity-code="@entityCode" selected="@(Model.ToEntityId == entity.Id ? "selected" : null)">@entity.Name</option>
+                    }
+                </select>
+            </div>
+        </form>
+        @if (Model.Trips.Count == 0)
+        {
+            <div class="alert" role="status">No shuttle trips are available for the selected day and route.</div>
+        }
+        else
+        {
+            <form asp-action="Create" method="post" class="shuttle-booking-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ShuttleType" value="@Model.ShuttleType" />
+                <input type="hidden" name="ServiceDate" value="@Model.ServiceDate.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="FromEntityId" value="@Model.FromEntityId" />
+                <input type="hidden" name="ToEntityId" value="@Model.ToEntityId" />
+                <div class="field">
+                    <label for="ShuttleTripId">Time slot</label>
+                    <select id="ShuttleTripId" name="ShuttleTripId" aria-describedby="shuttle-seat-summary" required>
+                        <option value="">Select a time slot</option>
+                        @foreach (var trip in Model.Trips)
+                        {
+                            <option value="@trip.ShuttleTripId" data-booked-seats="@trip.OccupiedSeats" data-available-seats="@trip.AvailableSeats" disabled="@(!trip.CanAcceptBooking || DateTime.Now < trip.BookingOpensOn || DateTime.Now > trip.BookingClosesOn)">
+                                @trip.ServiceDate.ToString("dd MMM") | @trip.FromEntity to @trip.ToEntity | @trip.DepartureTime.ToString("HH:mm")@(trip.ArrivalTime.HasValue ? " - " + trip.ArrivalTime.Value.ToString("HH:mm") : "")@(trip.AvailableSeats == 0 ? " - No Seats Available" : "")
+                            </option>
+                        }
+                    </select>
+                    <span id="shuttle-seat-summary" role="status" aria-live="polite">Select a time slot to see seat availability.</span>
+                </div>
+                <fieldset>
+                    <legend>Employees</legend>
+                    @foreach (var traveler in Model.Travelers)
+                    {
+                        <label class="shuttle-traveler">
+                            <input type="checkbox" name="TravelerUserIds" value="@traveler.UserId" />
+                            @traveler.Name
+                        </label>
+                    }
+                </fieldset>
+                <fieldset>
+                    <legend>Contract employees</legend>
+                    <div class="guest-list" id="contract-employee-list"></div>
+                    <button class="button small" type="button" id="add-contract-employee">Add contract employee</button>
+                </fieldset>
+                <div class="form-actions">
+                    <button class="button" type="submit" form="close-shuttle-booking">Cancel</button>
+                    <button class="button primary" type="submit">Book shuttle</button>
+                </div>
+            </form>
+        }
+    </div>
+</dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const dialog = document.getElementById('shuttle-booking-dialog');
+            const open = document.getElementById('open-shuttle-booking');
+            if (!dialog || !open) return;
+
+            const tripSelect = document.getElementById('ShuttleTripId');
+            const seatSummary = document.getElementById('shuttle-seat-summary');
+            if (tripSelect instanceof HTMLSelectElement && seatSummary) {
+                const updateSeatSummary = () => {
+                    const selected = tripSelect.selectedOptions[0];
+                    seatSummary.textContent = selected && selected.value
+                        ? `Booked seats: ${selected.dataset.bookedSeats} | Available seats: ${selected.dataset.availableSeats}`
+                        : 'Select a time slot to see seat availability.';
+                };
+                tripSelect.addEventListener('change', updateSeatSummary);
+                updateSeatSummary();
+            }
+
+            const filterForm = document.querySelector('form.shuttle-booking-filter');
+            const fromEntity = document.getElementById('from-entity');
+            const toEntity = document.getElementById('to-entity');
+            if (filterForm && fromEntity && toEntity) {
+                const syncOppositeEntity = (source, target) => {
+                    const selectedCode = source.selectedOptions[0]?.dataset.entityCode;
+                    const oppositeCode = selectedCode === 'MRV' ? 'MSPT' : selectedCode === 'MSPT' ? 'MRV' : null;
+                    const oppositeOption = [...target.options].find(option => option.dataset.entityCode === oppositeCode);
+                    if (oppositeOption) target.value = oppositeOption.value;
+                    filterForm.requestSubmit();
+                };
+                fromEntity.addEventListener('change', () => syncOppositeEntity(fromEntity, toEntity));
+                toEntity.addEventListener('change', () => syncOppositeEntity(toEntity, fromEntity));
+            }
+
+            const showBooking = () => {
+                dialog.showModal();
+                (dialog.querySelector('[data-booking-error]') ?? document.getElementById('service-date')).focus();
+            };
+            open.addEventListener('click', showBooking);
+            dialog.addEventListener('close', () => open.focus());
+            if (dialog.dataset.reopen === 'true') showBooking();
+
+            const list = document.getElementById('contract-employee-list');
+            const add = document.getElementById('add-contract-employee');
+            const bookingForm = document.querySelector('form.shuttle-booking-form');
+            add?.addEventListener('click', () => {
+                if (!list || !bookingForm) throw new Error('Contract employee booking form is unavailable.');
+                const index = list.children.length;
+                const row = document.createElement('div');
+                row.className = 'guest-row';
+                row.innerHTML = `<label class="field">Token number<input name="ContractEmployees[${index}].TokenNumber" maxlength="100" required aria-describedby="contract-lookup-status-${index}" /><span id="contract-lookup-status-${index}" role="status" aria-live="polite">Enter the token number, then leave the field to look up the employee.</span></label><label class="field">Employee name<input name="ContractEmployees[${index}].Name" maxlength="200" readonly /></label>`;
+                list.appendChild(row);
+                const token = row.querySelector('input');
+                const name = row.querySelectorAll('input')[1];
+                const status = row.querySelector('[role="status"]');
+                const verificationToken = bookingForm.querySelector('input[name="__RequestVerificationToken"]');
+                if (!token || !name || !status || !(verificationToken instanceof HTMLInputElement)) throw new Error('Contract employee lookup controls are unavailable.');
+                let version = 0;
+                let pendingToken = '';
+                token.setCustomValidity('Enter a token number and leave the field to look up the employee.');
+
+                token.addEventListener('input', () => {
+                    version++;
+                    pendingToken = '';
+                    name.value = '';
+                    status.textContent = 'Leave the field to look up the employee.';
+                    token.setCustomValidity('Leave the token field and wait for the employee name.');
+                });
+                token.addEventListener('keydown', event => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        token.blur();
+                    }
+                });
+                token.addEventListener('blur', async () => {
+                    const tokenNumber = token.value.trim();
+                    if (!tokenNumber || name.value || pendingToken === tokenNumber) return;
+                    const currentVersion = version;
+                    pendingToken = tokenNumber;
+                    status.textContent = 'Looking up employee name...';
+                    token.setCustomValidity('Wait for the employee lookup to finish.');
+                    const body = new FormData();
+                    body.append('__RequestVerificationToken', verificationToken.value);
+                    body.append('tokenNumber', tokenNumber);
+                    try {
+                        const response = await fetch('@Url.Action("LookupContractEmployee", "ShuttleBooking")', { method: 'POST', body });
+                        if (currentVersion !== version) return;
+                        if (!response.ok) throw new Error('Lookup failed');
+                        const result = await response.json();
+                        if (currentVersion !== version) return;
+                        if (typeof result.name !== 'string' || !result.name.trim()) throw new Error('Missing employee name');
+                        name.value = result.name;
+                        token.setCustomValidity('');
+                        status.textContent = 'Employee name found.';
+                    } catch (error) {
+                        if (currentVersion !== version) return;
+                        status.textContent = 'Unable to find the employee name. Check the token number, then leave the field to try again.';
+                        token.setCustomValidity(status.textContent);
+                    } finally {
+                        if (currentVersion === version) pendingToken = '';
+                    }
+                });
+                token.focus();
+            });
+        })();
+    </script>
+}
+
+<section class="panel shuttle-bookings" aria-labelledby="my-shuttle-bookings-title">
+    <div class="panel-head">
+        <h2 id="my-shuttle-bookings-title">My shuttle bookings</h2>
+        @if (Model.CanBookInterim)
+        {
+            <span class="badge">@Model.MyBookings.Count @(Model.MyBookings.Count == 1 ? "booking" : "bookings")</span>
+        }
+    </div>
+    @if (!Model.CanBookInterim)
+    {
+        <p class="empty-state">Interim shuttle bookings are available only for MRV or MSPT.</p>
+    }
+    else if (Model.MyBookings.Count == 0)
+    {
+        <div class="empty-state">
+            <strong>No shuttle bookings yet</strong>
+            <p>Select Book shuttle to plan your first trip.</p>
+        </div>
+    }
+    else
+    {
+        <p>Bookings can be cancelled before the cutoff, 20 minutes prior to departure. Only the booker can cancel a group booking.</p>
+        <div class="shuttle-bookings-table">
+            <table aria-labelledby="my-shuttle-bookings-title">
+                <thead>
+                    <tr>
+                        <th scope="col">Travel date</th>
+                        <th scope="col">Time</th>
+                        <th scope="col">Route</th>
+                        <th scope="col">Travelers</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="actions-column">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var booking in Model.MyBookings)
+                {
+                    var statusClass = booking.Status switch
+                    {
+                        "Approved" or "Confirmed" => "green",
+                        "Waitlisted" => "amber",
+                        "Pending" => "blue",
+                        _ => ""
+                    };
+                    <tr>
+                        <td class="shuttle-date-time"><strong>@booking.ServiceDate.ToString("dd MMM yyyy")</strong></td>
+                        <td class="shuttle-date-time">@booking.DepartureTime.ToString("HH:mm")@(booking.ArrivalTime.HasValue ? " - " + booking.ArrivalTime.Value.ToString("HH:mm") : "")</td>
+                        <td>@booking.FromEntity to @booking.ToEntity</td>
+                        <td>@booking.TravelerName</td>
+                        <td>
+                            <span class="badge @statusClass">@booking.Status</span>
+                        </td>
+                        <td class="actions-column">
+                            @if (booking.CanCancel)
+                            {
+                                <form asp-action="Cancel" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="ShuttleBookingId" value="@booking.ShuttleBookingId" />
+                                    <input type="hidden" name="ShuttleType" value="@Model.ShuttleType" />
+                                    <input type="hidden" name="ServiceDate" value="@Model.ServiceDate.ToString("yyyy-MM-dd")" />
+                                    <button class="button small danger" type="submit">Cancel</button>
+                                    <small>Before @booking.CancellationClosesOn.ToString("dd MMM yyyy HH:mm")</small>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
