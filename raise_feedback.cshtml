@@ -1,0 +1,47 @@
+@model EmployeeTransportApplication.Models.TransportCaseViewModel
+@{
+    ViewData["Title"] = "Raise feedback";
+}
+<section class="page-heading">
+    <div><p class="eyebrow">Feedback &amp; grievances</p><h1>Raise feedback</h1><p>Tell us about a transport issue, suggestion, or positive experience.</p></div>
+    <a class="button secondary" asp-action="MyFeedback">My feedback</a>
+</section>
+@if (TempData["FeedbackMessage"] is string message) { <p class="success" role="status">@message</p> }
+<form asp-action="RaiseFeedback" method="post" enctype="multipart/form-data" class="form-card">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <label asp-for="CaseType"><span>Ticket type <span aria-hidden="true">*</span></span>
+            <select asp-for="CaseType"><option value="">Select ticket type</option><option>Complaint</option><option>Grievance</option><option>Suggestion</option><option>Appreciation</option></select>
+            <span asp-validation-for="CaseType" class="validation"></span>
+        </label>
+        <label asp-for="Category"><span>Category <span aria-hidden="true">*</span></span>
+            <select asp-for="Category"><option value="">Select category</option>@foreach (var category in EmployeeTransportApplication.Services.FeedbackService.Categories) { <option value="@category">@category</option> }</select>
+            <span asp-validation-for="Category" class="validation"></span>
+        </label>
+        <label asp-for="Priority"><span>Priority <span aria-hidden="true">*</span></span>
+            <select asp-for="Priority"><option value="">Select priority</option>@foreach (var priority in EmployeeTransportApplication.Services.FeedbackService.Priorities) { <option value="@priority">@priority</option> }</select>
+            <span asp-validation-for="Priority" class="validation"></span>
+        </label>
+        <label asp-for="Subject"><span>Subject <span aria-hidden="true">*</span></span>
+            <input asp-for="Subject" maxlength="250" />
+            <span asp-validation-for="Subject" class="validation"></span>
+        </label>
+        <label asp-for="RouteId">Route (optional)
+            <select asp-for="RouteId" asp-items="Model.Routes"><option value="">Select route</option></select>
+        </label>
+        <label asp-for="BookingId">Booking reference (optional)
+            <input asp-for="BookingId" type="number" min="1" />
+        </label>
+        <label asp-for="Attachment">Attachment (PDF, PNG, JPEG; max 5 MB)
+            <input asp-for="Attachment" type="file" accept=".pdf,.png,.jpg,.jpeg" />
+            <span asp-validation-for="Attachment" class="validation"></span>
+        </label>
+        <label asp-for="Description" class="form-span"><span>Description <span aria-hidden="true">*</span></span>
+            <textarea asp-for="Description" rows="6" maxlength="5000"></textarea>
+            <span asp-validation-for="Description" class="validation"></span>
+        </label>
+    </div>
+    <div class="form-actions"><a class="button secondary" asp-action="MyFeedback">Cancel</a><button class="button primary" type="submit">Submit feedback</button></div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
