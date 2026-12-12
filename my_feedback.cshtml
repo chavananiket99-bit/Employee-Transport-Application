@@ -1,0 +1,30 @@
+@model IReadOnlyList<EmployeeTransportApplication.Models.TransportCase>
+@{
+    ViewData["Title"] = "My feedback";
+}
+<section class="page-heading">
+    <div><p class="eyebrow">Feedback &amp; grievances</p><h1>My feedback</h1><p>Track progress and read updates for your transport tickets.</p></div>
+    <a class="button primary" asp-action="RaiseFeedback">Raise feedback</a>
+</section>
+@if (TempData["FeedbackMessage"] is string message) { <p class="success" role="status">@message</p> }
+<section class="summary-grid" aria-label="Feedback ticket summary">
+    <article class="summary-card"><span>Open tickets</span><strong>@ViewBag.OpenCount</strong></article>
+    <article class="summary-card"><span>Resolved tickets</span><strong>@ViewBag.ResolvedCount</strong></article>
+    <article class="summary-card"><span>Closed tickets</span><strong>@ViewBag.ClosedCount</strong></article>
+</section>
+<section class="panel">
+    <div class="panel-heading"><h2>Tickets</h2></div>
+    @if (Model.Count == 0)
+    {
+        <p>You have not submitted any feedback yet.</p>
+    }
+    else
+    {
+        <div class="table-scroll"><table><thead><tr><th>Ticket</th><th>Subject</th><th>Type / Category</th><th>Priority</th><th>Status</th><th>Submitted</th><th></th></tr></thead><tbody>
+        @foreach (var ticket in Model)
+        {
+            <tr><td>@(ticket.TicketNumber ?? $"#{ticket.TransportCaseId}")</td><td>@ticket.Subject</td><td>@ticket.CaseType / @ticket.Category</td><td>@ticket.Priority</td><td>@ticket.Status</td><td>@ticket.CreatedOn.ToLocalTime().ToString("dd MMM yyyy")</td><td><a asp-action="FeedbackDetails" asp-route-id="@ticket.TransportCaseId">View details</a></td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>
