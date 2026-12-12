@@ -1,0 +1,58 @@
+@model EmployeeTransportApplication.Models.VehicleTrackingViewModel
+@{
+    ViewData["Title"] = "Vehicle tracking";
+}
+
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Employee Transport / Vehicle Tracking</div>
+        <h1>Vehicle Tracking</h1>
+        <div class="page-description">Track the vehicle on your assigned route. Location refreshes every 30 seconds.</div>
+    </div>
+</div>
+
+@if (Model.RouteId.HasValue)
+{
+    <section class="panel" data-route-panel data-route-gps-url="@Url.Action("RouteGps", "Home", new { routeId = Model.RouteId })">
+        <div class="panel-head vehicle-route-heading">
+            <div>
+                <h3>@Model.RouteName</h3>
+                <small>Entity: @(Model.EntityName ?? "Not available")</small>
+            </div>
+            <small>Vehicle: @(string.IsNullOrWhiteSpace(Model.VehicleNumber) ? "Not assigned" : Model.VehicleNumber)</small>
+        </div>
+        <div class="panel-body">
+            @if (Model.Stops.Count > 0)
+            {
+                <div class="dashboard-route-map" role="region" aria-label="Stops and pickup times for @Model.RouteName" tabindex="0" data-route-map>
+                    <ol class="dashboard-route-map-stops">
+                        @for (var index = 0; index < Model.Stops.Count; index++)
+                        {
+                            var stop = Model.Stops[index];
+                            <li class="dashboard-route-map-stop @(index == Model.Stops.Count - 1 ? "dashboard-route-map-stop-last" : "")" data-latitude="@stop.Latitude" data-longitude="@stop.Longitude">
+                                <span class="dashboard-route-map-marker" aria-hidden="true">@(index + 1)</span>
+                                <span class="dashboard-route-map-name">@stop.StopName</span>
+                                <span class="dashboard-route-map-time">@(stop.PickupTime?.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) ?? "Time not available")</span>
+                            </li>
+                        }
+                        <li class="dashboard-route-map-vehicle-anchor" role="presentation">
+                            <span class="dashboard-route-vehicle" data-route-vehicle hidden aria-hidden="true">
+                                <span class="dashboard-route-vehicle-icon">BUS</span>
+                                <span class="dashboard-route-vehicle-label" data-route-vehicle-label></span>
+                            </span>
+                        </li>
+                    </ol>
+                    <p class="dashboard-route-gps-status" data-route-gps-status aria-live="polite">Checking for a live vehicle location.</p>
+                </div>
+            }
+            else
+            {
+                <p class="empty-state">No active boarding points are configured for your route.</p>
+            }
+        </div>
+    </section>
+}
+else
+{
+    <p class="message-info" role="status">No active route is assigned to you for the selected entity.</p>
+}
