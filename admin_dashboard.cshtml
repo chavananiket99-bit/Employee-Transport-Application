@@ -1,0 +1,328 @@
+@model EmployeeTransportApplication.Models.AdminDashboardViewModel
+
+@{
+    var adminLabel = EmployeeTransportApplication.Services.EntitySelectionRules.OperationsAdminLabel(User);
+    ViewData["Title"] = adminLabel + " dashboard";
+    var maxWaitlist = Model.Routes.Count == 0 ? 1 : Math.Max(1, Model.Routes.Max(route => route.WaitlistCount));
+    var topRoutes = Model.Routes.OrderByDescending(route => route.WaitlistCount)
+        .ThenByDescending(route => route.Capacity > 0 ? (decimal)route.AllocatedSeats / route.Capacity : 0)
+        .ThenBy(route => route.RouteName).Take(3).ToList();
+    var fullRoutes = Model.Routes.Where(route => route.Capacity > 0 && route.AllocatedSeats >= route.Capacity).ToList();
+    var waitingRoutes = Model.Routes.Where(route => route.WaitlistCount > 0).ToList();
+    var utilization = Model.UtilizationPercent;
+}
+
+<link rel="stylesheet" href="~/css/admin-dashboard.css" asp-append-version="true" />
+<div class="admin-dashboard">
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Employee Transport / Admin dashboard</div>
+        <h1>@adminLabel dashboard</h1>
+        <div class="page-description">Route capacity, pending approvals and Interim shuttle activity for @Model.EntityName.</div>
+    </div>
+</div>
+
+<nav class="admin-shortcuts" aria-label="Approval shortcuts">
+    <a class="button primary" asp-controller="Requests" asp-action="Workbench" asp-route-tab="transport">Transport approvals (@Model.PendingTransportApprovals)</a>
+    <a class="button" asp-controller="Requests" asp-action="Workbench" asp-route-tab="shuttle">Shuttle bookings</a>
+</nav>
+
+<div class="admin-metrics-hint" id="admin-metrics-hint">Swipe or use arrow keys to view all metrics</div>
+<section class="dashboard-metrics dashboard-metrics-summary admin-dashboard-metrics" aria-label="Admin transport summary" aria-describedby="admin-metrics-hint" tabindex="0">
+    <article class="dashboard-metric metric-stop admin-metric-transport">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-clipboard" /></svg></span>
+        <span class="metric-label">Pending transport approvals</span><strong>@Model.PendingTransportApprovals</strong>
+        <small><a asp-controller="Requests" asp-action="Workbench" asp-route-tab="transport">Review transport</a></small>
+    </article>
+    <article class="dashboard-metric metric-recovery admin-metric-shuttle">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-status" /></svg></span>
+        <span class="metric-label">Today's shuttle bookings</span><strong>@Model.TodayShuttleBookings</strong>
+        <small><a asp-controller="Requests" asp-action="Workbench" asp-route-tab="shuttle">View shuttle bookings</a></small>
+    </article>
+    <article class="dashboard-metric metric-route admin-metric-routes">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-route" /></svg></span>
+        <span class="metric-label">Active routes</span><strong>@Model.Routes.Count</strong>
+        <small><a asp-controller="RouteCapacity" asp-action="Index">View routes</a></small>
+    </article>
+    <article class="dashboard-metric metric-stop">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-bus" /></svg></span>
+        <span class="metric-label">Interim shuttle bookings</span><strong>@Model.InterimBookingCount</strong>
+        <small><a asp-controller="Requests" asp-action="Workbench" asp-route-tab="shuttle">View bookings</a></small>
+    </article>
+    <article class="dashboard-metric metric-cycle">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-users" /></svg></span>
+        <span class="metric-label">Occupied seats</span><strong>@Model.OccupiedSeats</strong>
+        <small><a asp-controller="RouteCapacity" asp-action="Index">View capacity</a></small>
+    </article>
+    <article class="dashboard-metric metric-recovery">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-status" /></svg></span>
+        <span class="metric-label">Available seats</span><strong>@Model.AvailableSeats</strong>
+        <small><a asp-controller="RouteCapacity" asp-action="Index">View capacity</a></small>
+    </article>
+    <article class="dashboard-metric metric-stop">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-list" /></svg></span>
+        <span class="metric-label">Waiting list</span><strong>@Model.WaitingListCount</strong>
+        <small><a asp-controller="RouteCapacity" asp-action="Index">View waiting lists</a></small>
+    </article>
+    <article class="dashboard-metric metric-cycle">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-grid" /></svg></span>
+        <span class="metric-label">Utilization</span><strong>@(utilization.HasValue ? $"{utilization.Value:0.#}%" : "N/A")</strong>
+        <small>Occupied / capacity</small>
+    </article>
+</section>
+
+<div class="admin-overview">
+    <section class="panel admin-route-summary" aria-labelledby="admin-routes-heading">
+        <div class="panel-head"><h2 id="admin-routes-heading">Route summary</h2><a class="button small" asp-controller="RouteCapacity" asp-action="Index">View all routes</a></div>
+        <div class="admin-panel-content">
+            @if (topRoutes.Count == 0)
+            {
+                <p>No active routes are configured for @Model.EntityName.</p>
+            }
+            else
+            {
+                <p class="admin-caption">Top routes by waiting list, then utilization</p>
+                @foreach (var route in topRoutes)
+                {
+                    <div class="admin-route-row">
+                        <strong>@route.RouteName</strong>
+                        <span>Capacity <b>@route.Capacity</b></span><span>Occupied <b>@route.AllocatedSeats</b></span>
+                        <span>Available <b>@route.AvailableCapacity</b></span><span>Waiting <b>@route.WaitlistCount</b></span>
+                    </div>
+                }
+            }
+        </div>
+    </section>
+    <section class="panel" aria-labelledby="admin-workbench-heading">
+        <div class="panel-head"><h2 id="admin-workbench-heading">Approval workbench</h2></div>
+        <div class="admin-queues">
+            <div class="admin-queue"><span>Transport requests <small>@(Model.PendingTransportApprovals > 0 ? "Pending" : "Clear")</small></span><strong>@Model.PendingTransportApprovals</strong><a asp-controller="Requests" asp-action="Workbench" asp-route-tab="transport">Review</a></div>
+            <div class="admin-queue"><span>Route changes <small>Included in transport</small></span><strong>@Model.PendingRouteChangeApprovals</strong><a asp-controller="Requests" asp-action="Workbench" asp-route-tab="transport">Open workbench</a></div>
+            <div class="admin-queue"><span>Waiting list <small>Route entries</small></span><strong>@Model.WaitingListCount</strong><a asp-controller="RouteCapacity" asp-action="Index">View routes</a></div>
+        </div>
+    </section>
+</div>
+
+<section class="panel admin-analytics" aria-labelledby="admin-shuttle-heading">
+    <div class="panel-head"><h2 id="admin-shuttle-heading">Upcoming Interim shuttles</h2><a asp-controller="Reports" asp-action="Index">Open report library</a></div>
+    <div class="admin-analytics-grid">
+        <div><h3>Utilization</h3><strong>@(Model.ShuttleUtilization.HasValue ? $"{Model.ShuttleUtilization.Value:0.#}%" : "N/A")</strong><span>@Model.ShuttleOccupiedSeats / @Model.ShuttleCapacity seats occupied</span></div>
+        <div><h3>Available seats</h3><strong>@Model.ShuttleAvailableSeats</strong><span>Across upcoming trips</span></div>
+        <div><h3>Fully occupied</h3><strong>@Model.FullShuttleTrips</strong><span>Upcoming trips</span></div>
+        <div><h3>Upcoming trips</h3><strong>@Model.UpcomingShuttleTrips</strong></div>
+        <div><h3>Cancelled bookings</h3><strong>@Model.CancelledShuttleBookings</strong><span>All dates, booking records</span></div>
+    </div>
+</section>
+
+<section class="panel admin-analytics" aria-labelledby="admin-analytics-heading">
+    <div class="panel-head"><h2 id="admin-analytics-heading">Analytics overview</h2><a asp-controller="RouteCapacity" asp-action="Index">View all routes</a></div>
+    <div class="admin-analytics-grid">
+        <div><h3>Occupancy</h3><strong>@Model.OccupiedSeats / @Model.TotalCapacity seats</strong>
+            @if (Model.TotalCapacity > 0) { <progress aria-label="Occupied seats out of total capacity" value="@Math.Min(Model.OccupiedSeats, Model.TotalCapacity)" max="@Model.TotalCapacity"></progress> }
+            else { <span>No capacity configured</span> }
+        </div>
+        <div><h3>Waiting list</h3><strong>@Model.WaitingListCount entries</strong><span>@waitingRoutes.Count routes with waiting entries</span></div>
+        <div><h3>Utilization</h3><strong>@(utilization.HasValue ? $"{utilization.Value:0.#}%" : "N/A")</strong><span>Occupied seats / total capacity</span></div>
+    </div>
+</section>
+
+<details class="panel admin-disclosure">
+    <summary><span>Operational alerts</span><span>@fullRoutes.Count full &middot; @waitingRoutes.Count with waiting list</span></summary>
+    <div class="admin-panel-content">
+        <p>Routes at or above capacity: @fullRoutes.Count. Routes with waiting-list entries: @waitingRoutes.Count.</p>
+        @foreach (var route in Model.Routes.Where(route => (route.Capacity > 0 && route.AllocatedSeats >= route.Capacity) || route.WaitlistCount > 0))
+        {
+            <div class="admin-alert-row"><strong>@route.RouteName</strong><span>@route.AllocatedSeats / @route.Capacity occupied &middot; @route.WaitlistCount waiting</span></div>
+        }
+        <p class="admin-caption">Tracking alerts and critical notifications are not available in this dashboard.</p>
+        <a asp-controller="RouteCapacity" asp-action="Index">View route details</a>
+    </div>
+</details>
+
+<details class="panel admin-disclosure">
+    <summary><span>All route capacity details</span><span>@Model.Routes.Count routes</span></summary>
+<section class="dashboard-panels">
+    <article class="panel">
+        <div class="panel-head">
+            <h3>Route capacity overview</h3>
+            <a class="button small" asp-controller="RouteCapacity" asp-action="Index">View route details</a>
+        </div>
+        @if (Model.Routes.Count == 0)
+        {
+            <div class="panel-body"><p>No active routes are configured for @Model.EntityName.</p></div>
+        }
+        else
+        {
+            <div class="panel-body">
+                <div class="table-wrap">
+                    <table class="admin-detail-table admin-route-table">
+                        <thead>
+                            <tr>
+                                <th>Route</th>
+                                <th>Vehicle capacity</th>
+                                <th>Occupied seats</th>
+                                <th>Available seats</th>
+                                <th>Waiting list</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var route in Model.Routes)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@route.RouteName</strong>
+                                    @if (!string.IsNullOrWhiteSpace(route.StartLocation) || !string.IsNullOrWhiteSpace(route.EndLocation))
+                                    {
+                                        <div class="route-subtitle">@route.StartLocation &rarr; @route.EndLocation</div>
+                                    }
+                                </td>
+                                <td>@route.Capacity</td>
+                                <td>@route.AllocatedSeats</td>
+                                <td>@route.AvailableCapacity</td>
+                                <td>
+                                    @if (route.WaitingListDetails.Count == 0)
+                                    {
+                                        <span>0</span>
+                                    }
+                                    else
+                                    {
+                                        <strong>@route.WaitlistCount</strong>
+                                        @foreach (var entry in route.WaitingListDetails)
+                                        {
+                                            <div>@entry</div>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </article>
+</section>
+</details>
+
+<details class="panel admin-disclosure" id="admin-route-charts">
+    <summary><span>Route occupancy and waiting-list charts</span><span>Expand for all routes</span></summary>
+    <article>
+        <div class="panel-head"><h3>Route occupancy and waiting-list charts</h3></div>
+        <div class="panel-body">
+            @if (Model.Routes.Count == 0)
+            {
+                <p>No route data is available to chart.</p>
+            }
+            else
+            {
+                <div class="dashboard-panels">
+                    <section aria-label="Occupied seats by route">
+                        <h4>Occupied seats / vehicle capacity</h4>
+                        @foreach (var route in Model.Routes)
+                        {
+                            var maxCapacity = route.Capacity > 0 ? route.Capacity : 1;
+                            <div class="route-stat">
+                                <span>@route.RouteName</span>
+                                <strong>@route.AllocatedSeats / @route.Capacity</strong>
+                            </div>
+                            <progress aria-label="Occupied seats for @route.RouteName" value="@Math.Min(route.AllocatedSeats, maxCapacity)" max="@maxCapacity"></progress>
+                        }
+                    </section>
+                    <section aria-label="Waiting-list demand by route">
+                        <h4>Waiting-list entries by route</h4>
+                        @foreach (var route in Model.Routes)
+                        {
+                            <div class="route-stat">
+                                <span>@route.RouteName</span>
+                                <strong>@route.WaitlistCount</strong>
+                            </div>
+                            <progress aria-label="Waiting-list entries for @route.RouteName" value="@route.WaitlistCount" max="@maxWaitlist"></progress>
+                        }
+                    </section>
+                </div>
+            }
+        </div>
+    </article>
+</details>
+
+<details class="panel admin-disclosure">
+    <summary><span>Recent pending transport approvals</span><span>@Model.PendingTransportApprovals pending</span></summary>
+<section>
+    <div class="panel-head">
+        <h3>Pending transport approvals</h3>
+        <a class="button small" asp-controller="Requests" asp-action="Workbench" asp-route-tab="transport">Open request workbench</a>
+    </div>
+    <div class="table-wrap">
+        <table class="admin-detail-table admin-request-table">
+            <thead>
+                <tr>
+                    <th>Request</th>
+                    <th>Employee</th>
+                    <th>Type</th>
+                    <th>Route</th>
+                    <th>Requested on</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.PendingRequests.Count == 0)
+            {
+                <tr><td colspan="6">No pending transport approvals.</td></tr>
+            }
+            @foreach (var request in Model.PendingRequests)
+            {
+                <tr>
+                    <td>@request.RequestId</td>
+                    <td>@request.UserName (@request.TokenNumber)</td>
+                    <td>@request.RequestType</td>
+                    <td>@request.RouteName</td>
+                    <td>@request.CreatedOn.ToString("dd-MMM-yyyy")</td>
+                    <td><a class="button small primary" asp-controller="Requests" asp-action="Review" asp-route-id="@request.RequestId">Review</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+</details>
+
+<details class="panel admin-disclosure">
+    <summary><span>Recent Interim shuttle bookings</span><span>@Model.InterimBookingCount bookings</span></summary>
+<section>
+    <div class="panel-head">
+        <h3>Recent Interim shuttle bookings</h3>
+        <a class="button small" asp-controller="Requests" asp-action="Workbench" asp-route-tab="shuttle">Manage shuttle bookings</a>
+    </div>
+    <p class="panel-caption">Showing up to 10 most recently created bookings of @Model.InterimBookingCount.</p>
+    <div class="table-wrap">
+        <table class="admin-detail-table admin-booking-table">
+            <thead>
+                <tr>
+                    <th>Service date</th>
+                    <th>Departure</th>
+                    <th>Route</th>
+                    <th>Travelers</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.InterimBookings.Count == 0)
+            {
+                <tr><td colspan="5">No Interim shuttle bookings found for @Model.EntityName.</td></tr>
+            }
+            @foreach (var booking in Model.InterimBookings)
+            {
+                <tr>
+                    <td>@booking.ServiceDate.ToString("dd-MMM-yyyy")</td>
+                    <td>@booking.DepartureTime.ToString("HH:mm")</td>
+                    <td>@booking.RouteName</td>
+                    <td>@booking.Travelers</td>
+                    <td>@booking.Status</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+</details>
+</div>
