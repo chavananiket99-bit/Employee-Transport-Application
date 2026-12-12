@@ -1,0 +1,123 @@
+@model List<EmployeeTransportApplication.Models.TransportRequestStatusViewModel>
+
+@{
+    ViewData["Title"] = "Request Status";
+}
+
+@if (TempData["Success"] is string success)
+{
+    <p class="alert alert-success" role="status">@success</p>
+}
+@if (TempData["Error"] is string error)
+{
+    <p class="validation" role="alert">@error</p>
+}
+
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">
+            Employee Transport / Request Status
+        </div>
+
+        <h1>Request Status</h1>
+
+        <div class="page-description">
+            Track all transport requests raised by you.
+        </div>
+    </div>
+</div>
+
+<section class="panel request-status-panel">
+    <div class="panel-head">
+        <h3>Transport Requests</h3>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Request Id</th>
+                    <th>Type</th>
+                    <th>Route</th>
+                    <th>Boarding Point</th>
+                    <th>Start Date / Proposed Last Travel Date</th>
+                    <th>End Date</th>
+                    <th>Status</th>
+                    <th>Requested On</th>
+                    <th>Remarks</th>
+                    <th>Decision Comments</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="11">
+                        No transport requests found.
+                    </td>
+                </tr>
+            }
+
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.RequestId</td>
+                    <td>@item.RequestType</td>
+                    <td>@item.RouteName</td>
+                    <td>@item.BoardingPointName</td>
+                    <td>@item.RequestedStartDate.ToString("dd-MM-yyyy")</td>
+                    <td>@(item.RequestedEndDate?.ToString("dd-MM-yyyy") ?? "")</td>
+                    <td>
+                        @if (string.Equals(item.Status, "Waitlisted", StringComparison.OrdinalIgnoreCase)
+                            && item.WaitingListPosition.HasValue)
+                        {
+                            <span class="request-status status-gray">Place on Wait-list WL#@item.WaitingListPosition.Value</span>
+                        }
+                        else
+                        {
+                            <span class="request-status status-gray">@item.Status</span>
+                        }
+                    </td>
+                    <td>@item.CreatedOn.ToString("dd-MMM-yyyy")</td>
+                    <td>@item.Remarks</td>
+                    <td>@item.DecisionComments</td>
+                    <td>
+                        <div class="request-actions">
+                            @if (item.CanCancel)
+                            {
+                                @if (string.Equals(item.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <a class="button small" asp-controller="Requests" asp-action="Edit" asp-route-id="@item.RequestId">Edit</a>
+                                }
+                                <form method="post" asp-action="Cancel" asp-route-id="@item.RequestId" class="inline-form" onsubmit="return confirm('Cancel this transport request?')">
+                                    <button class="button small danger" type="submit">Cancel</button>
+                                </form>
+                            }
+                            @if (item.CanSubmitNewRouteRequest)
+                            {
+                                <a class="button small primary" asp-controller="Requests" asp-action="New" asp-route-routeId="@item.RouteId">New Route Request</a>
+                                <form method="post" asp-action="DiscardOpportunity">
+                                    <input type="hidden" name="routeId" value="@item.RouteId" />
+                                    <button class="button small danger" type="submit">Discard opportunity</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+                @if (item.NewRouteRequestValidationMessage is not null)
+                {
+                    <tr>
+                        <td colspan="11">
+                            <span class="validation" role="status">@item.NewRouteRequestValidationMessage</span>
+                        </td>
+                    </tr>
+                }
+            }
+
+            </tbody>
+        </table>
+    </div>
+</section>
