@@ -1,0 +1,143 @@
+@model EmployeeTransportApplication.Models.AssignedRouteViewModel
+
+@{
+    ViewData["Title"] = "My assigned route";
+}
+
+<div class="page-top dashboard-heading">
+    <div>
+        <div class="breadcrumb">Employee Transport / My assigned route</div>
+        <h1>My assigned route</h1>
+        <div class="page-description">View the stops in sequence and employees assigned to your route group.</div>
+    </div>
+    <a class="button" asp-controller="Home" asp-action="Index">Back to dashboard</a>
+</div>
+
+@if (Model.Allocation is null)
+{
+    <section class="panel assigned-route-panel">
+        <div class="empty-state">No active route allocation is available to show route stops or group employees.</div>
+    </section>
+}
+else
+{
+    <section class="dashboard-metrics" aria-label="Assigned route summary">
+        <article class="dashboard-metric metric-route">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-route" /></svg></span>
+            <span class="metric-label">Assigned route</span>
+            <strong class="assigned-route-name">@(Model.RouteName ?? "Not assigned")</strong>
+            <small class="assigned-route-entity">Entity: @(Model.Allocation.Route?.Location?.Entity?.Name ?? "Not available")</small>
+        </article>
+        <article class="dashboard-metric metric-stop">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-location" /></svg></span>
+            <span class="metric-label">Your boarding point</span>
+            <strong>@(Model.Allocation.BoardingPoint?.Name ?? "Not assigned")</strong>
+            <small>@(Model.RouteStops.FirstOrDefault(stop => stop.BoardingPointId == Model.Allocation.BoardingPointId)?.PickupTime?.ToString("HH:mm") ?? "Pickup time unavailable")</small>
+        </article>
+        <article class="dashboard-metric metric-cycle">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-calendar" /></svg></span>
+            <span class="metric-label">Route stops</span>
+            <strong>@Model.RouteStops.Count</strong>
+            <small>Published stops in sequence</small>
+        </article>
+        <article class="dashboard-metric metric-recovery">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-users" /></svg></span>
+            <span class="metric-label">Route group</span>
+            <strong>@Model.RouteGroupEmployees.Count</strong>
+            <small>Active employees assigned</small>
+        </article>
+    </section>
+
+    @if (Model.RouteCapacity is not null)
+    {
+        <section class="panel assigned-route-panel" aria-label="Route seat availability" role="status">
+            <div class="panel-body">
+                <p>
+                    <strong>Total seats:</strong> @Model.RouteCapacity.Capacity
+                    &nbsp; | &nbsp; <strong>Available seats:</strong> @Model.RouteCapacity.AvailableCapacity
+                    &nbsp; | &nbsp; <strong>Current waitlist:</strong> @Model.RouteCapacity.WaitlistCount
+                </p>
+                <small>Seats are shown for the requested start date. Waitlist is the current queue. Availability may change before approval.</small>
+            </div>
+        </section>
+    }
+
+    <section class="panel assigned-route-panel" data-route-panel data-route-gps-url="@Url.Action("RouteGps", "Home", new { routeId = Model.Allocation.RouteId })">
+        <div class="panel-head">
+            <div>
+                <h3>Route stops and group employees</h3>
+                <div class="panel-caption">@(Model.RouteName ?? "Assigned route")</div>
+                <div class="panel-caption">Entity: @(Model.Allocation.Route?.Location?.Entity?.Name ?? "Not available")</div>
+                <div class="panel-caption">Driver: @(string.IsNullOrWhiteSpace(Model.Allocation.Route?.DriverName) ? "Not set" : Model.Allocation.Route.DriverName)</div>
+                <div class="panel-caption">Contact no: @(string.IsNullOrWhiteSpace(Model.Allocation.Route?.DriverContactNo) ? "Not set" : Model.Allocation.Route.DriverContactNo)</div>
+                <div class="panel-caption">Vehicle: @(string.IsNullOrWhiteSpace(Model.VehicleNumber) ? "Not set" : Model.VehicleNumber)</div>
+                <div class="panel-caption">Vehicle type: @(string.IsNullOrWhiteSpace(Model.Allocation.Route?.VehicleType) ? "Not set" : Model.Allocation.Route.VehicleType)</div>
+                <div class="panel-caption">Operating days: @(string.IsNullOrWhiteSpace(Model.Allocation.Route?.FrequencyDays) ? "Not set" : Model.Allocation.Route.FrequencyDays.Replace(",", ", "))</div>
+            </div>
+        </div>
+        <div class="assigned-route-content">
+            <div class="assigned-route-map-column">
+                <h4>Route map</h4>
+                @if (Model.RouteStops.Count > 0)
+                {
+                    <div class="dashboard-route-map assigned-route-map" role="region" aria-label="Boarding points and pickup times for @(Model.RouteName ?? "assigned route")" tabindex="0" data-route-map>
+                        <ol class="dashboard-route-map-stops">
+                            @for (var index = 0; index < Model.RouteStops.Count; index++)
+                            {
+                                var stop = Model.RouteStops[index];
+                                <li class="dashboard-route-map-stop @(index == Model.RouteStops.Count - 1 ? "dashboard-route-map-stop-last" : "")" data-latitude="@stop.Latitude" data-longitude="@stop.Longitude">
+                                    <span class="dashboard-route-map-marker" aria-hidden="true">@(index + 1)</span>
+                                    <span class="dashboard-route-map-name">@stop.StopName</span>
+                                    <span class="dashboard-route-map-time">@(stop.PickupTime?.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) ?? "Time not available")</span>
+                                </li>
+                            }
+                            <li class="dashboard-route-map-vehicle-anchor" role="presentation">
+                                <span class="dashboard-route-vehicle" data-route-vehicle hidden aria-hidden="true">
+                                    <span class="dashboard-route-vehicle-icon">BUS</span>
+                                    <span class="dashboard-route-vehicle-label" data-route-vehicle-label></span>
+                                </span>
+                            </li>
+                        </ol>
+                        <p class="dashboard-route-gps-status" data-route-gps-status aria-live="polite">Checking for a live vehicle location.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">No active stops have been published for this route.</div>
+                }
+            </div>
+            <div class="assigned-route-employees">
+                <h4>Employees in your route group</h4>
+                @if (Model.RouteGroupEmployees.Count == 0)
+                {
+                    <div class="empty-state">No active employees are assigned to this route.</div>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th>Employee</th><th>Token number</th><th>Boarding point</th><th>Contact</th></tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var employee in Model.RouteGroupEmployees)
+                            {
+                                <tr>
+                                    <td>@employee.EmployeeName</td>
+                                    <td>@employee.TokenNumber</td>
+                                    <td>@employee.BoardingPointName</td>
+                                    <td>@(string.IsNullOrWhiteSpace(employee.MobileNumber) ? "Not available" : employee.MobileNumber)</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@* <div class="dashboard-actions route-page-actions" aria-label="Assigned route actions">
+    <a class="button primary" asp-controller="Home" asp-action="Index">Back to dashboard</a>
+</div> *@
