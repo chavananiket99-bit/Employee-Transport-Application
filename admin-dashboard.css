@@ -1,0 +1,91 @@
+html[data-theme] .admin-dashboard { min-width: 0; }
+html[data-theme] .admin-dashboard .page-top { margin-bottom: 12px; }
+html[data-theme] .admin-shortcuts { position: sticky; top: 64px; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; background: var(--ground); }
+html[data-theme] .admin-dashboard .admin-dashboard-metrics { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+html[data-theme] .admin-dashboard .admin-dashboard-metrics .dashboard-metric { min-height: 100px; padding: 10px; }
+html[data-theme] .admin-dashboard .admin-dashboard-metrics .metric-icon { width: 26px; height: 26px; margin: 0 0 4px 4px; }
+html[data-theme] .admin-dashboard .admin-dashboard-metrics .metric-icon svg { width: 15px; height: 15px; }
+html[data-theme] .admin-dashboard .admin-dashboard-metrics .metric-label { padding: 0; font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+html[data-theme] .admin-dashboard .admin-dashboard-metrics .dashboard-metric strong { clear: both; padding: 0; margin-top: 5px; font-size: 18px; }
+html[data-theme] .admin-dashboard .dashboard-metric small { margin-top: 3px; font-size: 11px; }
+html[data-theme] .admin-metrics-hint { display: none; }
+html[data-theme] .admin-overview { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; gap: 12px; }
+html[data-theme] .admin-dashboard .panel-head { padding: 10px 14px; flex-wrap: wrap; }
+html[data-theme] .admin-dashboard .panel-head h2 { font-size: 16px; }
+html[data-theme] .admin-panel-content { padding: 10px 14px; }
+html[data-theme] .admin-panel-content p { margin: 0 0 8px; }
+html[data-theme] .admin-caption { color: var(--muted); font-size: 12px; }
+html[data-theme] .admin-route-row { display: grid; grid-template-columns: minmax(120px, 1.5fr) repeat(4, minmax(0, 1fr)); align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12px; }
+html[data-theme] .admin-route-row strong, html[data-theme] .admin-alert-row strong { overflow-wrap: anywhere; }
+html[data-theme] .admin-route-row span { color: var(--muted); overflow-wrap: anywhere; }
+html[data-theme] .admin-route-row b { display: block; color: var(--ink); }
+html[data-theme] .admin-queues { padding: 2px 14px; }
+html[data-theme] .admin-queue { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+html[data-theme] .admin-queue:last-child { border-bottom: 0; }
+html[data-theme] .admin-queue small { display: block; color: var(--muted); }
+html[data-theme] .admin-queue a { display: inline-flex; align-items: center; min-height: 36px; }
+html[data-theme] .admin-analytics { margin-top: 12px; }
+html[data-theme] .admin-analytics-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 10px 14px; }
+html[data-theme] .admin-analytics-grid > div { min-width: 0; display: grid; gap: 4px; }
+html[data-theme] .admin-analytics-grid h3 { font-size: 13px; }
+html[data-theme] .admin-analytics-grid span { color: var(--muted); font-size: 12px; }
+html[data-theme] .admin-analytics-grid progress { width: 100%; max-width: 220px; accent-color: var(--red); }
+html[data-theme] .admin-disclosure { margin-top: 10px; }
+html[data-theme] .admin-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 14px; cursor: pointer; font-weight: 700; }
+html[data-theme] .admin-disclosure > summary::after { content: '+'; font-size: 20px; }
+html[data-theme] .admin-disclosure[open] > summary::after { content: '\2212'; }
+html[data-theme] .admin-disclosure > summary span:nth-child(2) { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; text-align: right; }
+html[data-theme] .admin-disclosure[open] > summary { border-bottom: 1px solid var(--line); }
+html[data-theme] .admin-disclosure .dashboard-panels { margin: 0; }
+html[data-theme] .admin-disclosure .dashboard-panels > .panel { border: 0; box-shadow: none; }
+html[data-theme] .admin-disclosure .panel-caption { margin: 10px 14px; }
+html[data-theme] .admin-alert-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; }
+html[data-theme] .admin-disclosure progress { max-width: 100%; accent-color: var(--red); }
+@media (max-width: 1500px) {
+  html[data-theme] .admin-dashboard .admin-dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  html[data-theme] .admin-dashboard .admin-dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-theme] .admin-overview { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  html[data-theme] .admin-dashboard { padding-bottom: 64px; }
+  html[data-theme] .admin-shortcuts { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 19; flex-wrap: nowrap; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  html[data-theme] .admin-shortcuts .button { flex: 1; min-width: 0; min-height: 44px; padding: 4px 6px; white-space: normal; text-align: center; }
+  html[data-theme] .admin-dashboard .admin-dashboard-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 4px 0; }
+  html[data-theme] .admin-dashboard .dashboard-metric small a { display: inline-flex; align-items: center; min-height: 44px; }
+  html[data-theme] .admin-dashboard + .app-footer { padding-bottom: 80px; }
+  html[data-theme] .admin-route-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html[data-theme] .admin-route-row strong { grid-column: 1 / -1; }
+  html[data-theme] .admin-queue a { min-height: 44px; }
+  html[data-theme] .admin-analytics-grid { grid-template-columns: 1fr; }
+  html[data-theme] .admin-dashboard .admin-detail-table { display: block; min-width: 0; width: 100%; }
+  html[data-theme] .admin-detail-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html[data-theme] .admin-detail-table tbody, html[data-theme] .admin-detail-table tr { display: block; }
+  html[data-theme] .admin-detail-table tr[hidden] { display: none; }
+  html[data-theme] .admin-detail-table tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  html[data-theme] .admin-detail-table td { display: block; padding: 5px 12px; border: 0; overflow-wrap: anywhere; }
+  html[data-theme] .admin-detail-table td::before { display: block; color: var(--muted); font-weight: 700; }
+  html[data-theme] .admin-route-table td:nth-child(1)::before { content: 'Route'; }
+  html[data-theme] .admin-route-table td:nth-child(2)::before { content: 'Capacity'; }
+  html[data-theme] .admin-route-table td:nth-child(3)::before { content: 'Occupied'; }
+  html[data-theme] .admin-route-table td:nth-child(4)::before { content: 'Available'; }
+  html[data-theme] .admin-route-table td:nth-child(5)::before { content: 'Waiting list'; }
+  html[data-theme] .admin-request-table td:nth-child(1)::before { content: 'Request'; }
+  html[data-theme] .admin-request-table td:nth-child(2)::before { content: 'Employee'; }
+  html[data-theme] .admin-request-table td:nth-child(3)::before { content: 'Type'; }
+  html[data-theme] .admin-request-table td:nth-child(4)::before { content: 'Route'; }
+  html[data-theme] .admin-request-table td:nth-child(5)::before { content: 'Requested on'; }
+  html[data-theme] .admin-request-table td:nth-child(6)::before { content: 'Action'; }
+  html[data-theme] .admin-booking-table td:nth-child(1)::before { content: 'Service date'; }
+  html[data-theme] .admin-booking-table td:nth-child(2)::before { content: 'Departure'; }
+  html[data-theme] .admin-booking-table td:nth-child(3)::before { content: 'Route'; }
+  html[data-theme] .admin-booking-table td:nth-child(4)::before { content: 'Travelers'; }
+  html[data-theme] .admin-booking-table td:nth-child(5)::before { content: 'Status'; }
+  html[data-theme] .admin-detail-table td[colspan] { display: block; }
+  html[data-theme] .admin-detail-table td[colspan]::before { content: none; }
+  html[data-theme] .admin-detail-table .button { min-height: 44px; }
+  html[data-theme] .admin-dashboard .table-pager { flex-wrap: wrap; }
+  html[data-theme] .admin-dashboard .table-pager nav { flex-wrap: wrap; }
+  html[data-theme] .admin-dashboard .table-pager :is(button, select) { min-height: 44px; }
+}
