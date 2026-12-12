@@ -1,0 +1,98 @@
+html[data-theme] body {
+  --message-background: #192b3d;
+  --message-border: #79b8ec;
+  --message-text: #e7f3ff;
+}
+
+html[data-theme="light"] body {
+  --message-background: #edf5fd;
+  --message-border: #245c8d;
+  --message-text: #163d60;
+}
+
+html[data-theme] body :is(.validation, .field-validation-error, .validation-summary-errors, .alert, .success, .login-success, .login-error, .mfa-error, .entity-error, .entity-empty, .message-info, .message-warning, .shuttle-booking-policy, .dashboard-route-gps-status, :where(p, div).empty-state) {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 0 16px;
+  padding: 12px 14px 12px 46px;
+  border: 1px solid var(--message-border);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--message-background);
+  color: var(--message-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+html[data-theme] body :is(.validation, .field-validation-error, .validation-summary-errors, .alert-danger, .login-error, .mfa-error, .entity-error, .entity-empty) {
+  --message-background: #40212a;
+  --message-border: #ff8296;
+  --message-text: #ffe8ec;
+}
+
+html[data-theme] body :is(.alert-success, .success, .login-success) {
+  --message-background: #173a2b;
+  --message-border: #66d69c;
+  --message-text: #e3ffed;
+}
+
+html[data-theme] body .message-warning {
+  --message-background: #3d2c19;
+  --message-border: #efb665;
+  --message-text: #fff0d6;
+}
+
+html[data-theme="light"] body :is(.validation, .field-validation-error, .validation-summary-errors, .alert-danger, .login-error, .mfa-error, .entity-error, .entity-empty) {
+  --message-background: #fff0f2;
+  --message-border: #a81226;
+  --message-text: #72101e;
+}
+
+html[data-theme="light"] body :is(.alert-success, .success, .login-success) {
+  --message-background: #eaf7ef;
+  --message-border: #227344;
+  --message-text: #164b2d;
+}
+
+html[data-theme="light"] body .message-warning {
+  --message-background: #fff5e6;
+  --message-border: #946015;
+  --message-text: #613b09;
+}
+
+html[data-theme] body :is(.validation, .field-validation-error, .validation-summary-errors, .alert, .success, .login-success, .login-error, .mfa-error, .entity-error, .entity-empty, .message-info, .message-warning, .shuttle-booking-policy, .dashboard-route-gps-status, :where(p, div).empty-state)::before {
+  position: absolute;
+  top: 12px;
+  left: 13px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  content: "i";
+  font-family: sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+html[data-theme] body :is(.validation, .field-validation-error, .validation-summary-errors, .alert-danger, .login-error, .mfa-error, .entity-error, .entity-empty, .message-warning)::before { content: "!"; }
+html[data-theme] body :is(.alert-success, .success, .login-success)::before { content: "+"; }
+html[data-theme] body :is(.validation, .field-validation-error) { margin-top: 8px; margin-bottom: 0; }
+html[data-theme] body :is(.validation-summary-errors, .validation) ul { margin: 0; padding-left: 20px; }
+html[data-theme] body :is(.validation-summary-errors, .validation) li + li { margin-top: 4px; }
+html[data-theme] body :is(.validation:empty, .validation-summary-errors:empty, .message-info:empty, .message-warning:empty, .field-validation-valid, .validation-summary-valid, .login-error:empty, .mfa-error:empty, .dashboard-route-gps-status:empty, .login-error[hidden], .login-success[hidden]) { display: none; }
+
+@media (max-width: 620px) {
+  html[data-theme] body :is(.validation, .field-validation-error, .validation-summary-errors, .alert, .success, .login-success, .login-error, .mfa-error, .entity-error, .entity-empty, .message-info, .message-warning, .shuttle-booking-policy, .dashboard-route-gps-status, :where(p, div).empty-state) { padding-right: 12px; }
+}
+
+@media (forced-colors: active) {
+  html[data-theme] body :is(.validation, .field-validation-error, .validation-summary-errors, .alert, .success, .login-success, .login-error, .mfa-error, .entity-error, .entity-empty, .message-info, .message-warning, .shuttle-booking-policy, .dashboard-route-gps-status, :where(p, div).empty-state) { border-color: CanvasText; }
+}
