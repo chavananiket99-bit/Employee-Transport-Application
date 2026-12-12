@@ -1,0 +1,90 @@
+@model IReadOnlyList<EmployeeTransportApplication.Models.EntityMaster>
+@{
+    Layout = null;
+    ViewData["Title"] = "Select your entity";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Select your entity - Employee Transport</title>
+    <link rel="icon" href="~/images/favicon-m.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="~/favicon.ico" />
+    <link rel="apple-touch-icon" href="~/images/apple-touch-icon.png" />
+    <script>
+        (function () {
+            var stored = localStorage.getItem('employee-transport-theme');
+            var theme = stored === 'dark' || stored === 'light'
+                ? stored
+                : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/source-ui.css" asp-append-version="true" />
+    <style>
+        body { min-height: 100vh; display: grid; place-items: center; padding: 28px 18px; }
+        .entity-theme-toggle { position: fixed; top: 20px; right: 20px; z-index: 20; }
+        .entity-frame { width: min(920px, 100%); padding: clamp(24px, 5vw, 48px); border: 1px solid var(--line); border-top: 3px solid var(--red); border-radius: 8px; background: var(--surface); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--shadow-lg); }
+        .entity-brand { display: block; width: 184px; max-width: 100%; height: auto; margin-bottom: 34px; object-fit: contain; }
+        .entity-kicker { color: var(--red-text); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+        html[data-theme="dark"] .entity-kicker { color: #ff657e; }
+        h1 { margin: 10px 0; color: var(--ink); font-family: var(--font-brand); font-size: 22px; line-height: 1.2; }
+        .entity-intro { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+        .entity-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 30px; }
+        .entity-option { display: flex; min-height: 200px; flex-direction: column; align-items: flex-start; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: rgb(255 255 255 / 3%); transition: border-color .15s ease, background-color .15s ease, transform .15s ease; }
+        .entity-option:hover { border-color: rgb(227 24 55 / 45%); background: var(--soft-red); transform: translateY(-2px); }
+        .entity-option h2 { margin: 0 0 9px; color: var(--ink); font-family: var(--font-brand); font-size: 18px; }
+        .entity-option p { flex: 1; margin: 0 0 22px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+        .entity-option .button { min-height: 42px; }
+        .entity-option .button:focus-visible { outline: 2px solid var(--red-text); outline-offset: 3px; }
+        .entity-error, .entity-empty { margin-top: 20px; padding: 11px 14px; border: 1px solid rgb(227 24 55 / 35%); border-left: 4px solid var(--red); border-radius: 6px; background: var(--soft-red); color: var(--red-text); font-size: 12px; }
+        .entity-empty { margin-top: 24px; }
+        @@media (max-width: 560px) { .entity-brand { width: 164px; margin-bottom: 26px; } .entity-option { min-height: 180px; } }
+        @@media (prefers-reduced-motion: reduce) { .entity-option { transition: none; } .entity-option:hover { transform: none; } }
+    </style>
+    <link rel="stylesheet" href="~/css/messages.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/design-system.css" asp-append-version="true" />
+</head>
+<body>
+    <button type="button" class="theme-toggle entity-theme-toggle" data-theme-toggle aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" /></svg>
+    </button>
+    <main class="entity-frame" aria-labelledby="entityTitle">
+        <img class="entity-brand" src="https://www.mahindra.com//sites/default/files/2025-07/mahindra-red-logo.webp" alt="Mahindra Rise" />
+        <div class="entity-kicker">Employee Transport</div>
+        <h1 id="entityTitle">Select your entity</h1>
+        <p class="entity-intro">Choose the entity workspace you want to continue to.</p>
+        @if (TempData["EntityError"] is string entityError)
+        {
+            <div class="entity-error" role="alert">@entityError</div>
+        }
+        @if (Model.Count == 0)
+        {
+            <p class="entity-empty" role="alert">No active MRV or MSPT entities are configured. Please contact an administrator.</p>
+        }
+        else
+        {
+            <section class="entity-options" aria-label="Available entities">
+                @foreach (var entity in Model)
+                {
+                    var shortName = string.Equals(entity.Code, "MSPT", StringComparison.OrdinalIgnoreCase) || entity.Name.Contains("MSPT", StringComparison.OrdinalIgnoreCase) ? "MSPT" : "MRV";
+                    <article class="entity-option">
+                        <h2>@shortName</h2>
+                        <p>@entity.Name</p>
+                        <form asp-controller="EntityContext" asp-action="Select" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="entityId" value="@entity.Id" />
+                            <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+                            <button type="submit" class="button primary">Continue to @shortName</button>
+                        </form>
+                    </article>
+                }
+            </section>
+        }
+    </main>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>
