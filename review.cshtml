@@ -1,0 +1,109 @@
+@model EmployeeTransportApplication.Models.RequestReviewViewModel
+
+@{
+    ViewData["Title"] = "Review Request";
+    var isOptOut = string.Equals(Model.RequestType, "Opt Out", StringComparison.OrdinalIgnoreCase);
+}
+
+@if (EmployeeTransportApplication.Services.EntitySelectionRules.IsOperationsAdministrator(User))
+{
+    <div class="page-top"><a class="button" asp-controller="Home" asp-action="AdminDashboard">Back to dashboard</a></div>
+}
+
+<div class="review-container">
+
+    <div class="review-header">
+        <h2>Review Request</h2>
+        <a asp-action="Workbench" asp-route-tab="@(Context.Request.Query["tab"].FirstOrDefault() ?? "transport")" asp-route-transportPage="@(Context.Request.Query["transportPage"].FirstOrDefault() ?? "1")" asp-route-transportPageSize="@(Context.Request.Query["transportPageSize"].FirstOrDefault() ?? "25")" class="close-link">Close</a>
+    </div>
+
+    <form method="post">
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" asp-for="RequestId" />
+        <input type="hidden" name="tab" value="@(Context.Request.Query["tab"].FirstOrDefault() ?? "transport")" />
+        <input type="hidden" name="transportPage" value="@(Context.Request.Query["transportPage"].FirstOrDefault() ?? "1")" />
+        <input type="hidden" name="transportPageSize" value="@(Context.Request.Query["transportPageSize"].FirstOrDefault() ?? "25")" />
+
+        <dl class="review-grid">
+
+            <div class="field">
+                <dt>Request reference</dt>
+                <dd>TR-@Model.RequestId</dd>
+            </div>
+
+            <div class="field">
+                <dt>Request type</dt>
+                <dd>@Model.RequestType</dd>
+            </div>
+
+            <div class="field">
+                <dt>Employee token number</dt>
+                <dd>@Model.TokenNumber</dd>
+            </div>
+
+            <div class="field">
+                <dt>Employee name</dt>
+                <dd>@Model.UserName</dd>
+            </div>
+
+            <div class="field">
+                <dt>Route / boarding point</dt>
+                <dd>@Model.RouteName - @Model.BoardingPointName</dd>
+            </div>
+
+            <div class="field">
+                <dt>@(isOptOut ? "Proposed last travel date" : Model.RequestedEndDate.HasValue ? "Requested date range" : "Requested date")</dt>
+                <dd>@Model.RequestedStartDate.ToString("dd MMM yyyy")@(Model.RequestedEndDate.HasValue ? $" - {Model.RequestedEndDate.Value:dd MMM yyyy}" : string.Empty)</dd>
+            </div>
+
+            <div class="field full-width">
+                <dt>Remarks</dt>
+                <dd>@Model.Remarks</dd>
+            </div>
+
+            <div class="field full-width">
+                <dt>Route capacity</dt>
+                <dd>Allocated: @Model.AllocatedSeats / @Model.TotalCapacity seats | Waiting list: @Model.WaitingSeats / @Model.WaitlistLimit</dd>
+                @if (string.Equals(Model.RequestType, "Route Change", StringComparison.OrdinalIgnoreCase))
+                {
+                    <dd>Route changes take effect on approval; capacity is shown for today.</dd>
+                }
+            </div>
+
+        </dl>
+
+        <div class="comment-section">
+            <label asp-for="DecisionComments">Decision comment / reason (optional)</label>
+
+            <textarea asp-for="DecisionComments"
+                      rows="5"
+                      class="decision-textarea"
+                      placeholder="Add a decision note if needed">
+            </textarea>
+        </div>
+
+        <div class="action-buttons">
+
+            <a asp-action="Workbench" asp-route-tab="@(Context.Request.Query["tab"].FirstOrDefault() ?? "transport")" asp-route-transportPage="@(Context.Request.Query["transportPage"].FirstOrDefault() ?? "1")" asp-route-transportPageSize="@(Context.Request.Query["transportPageSize"].FirstOrDefault() ?? "25")" class="button">Cancel</a>
+
+            <button formaction="@Url.Action("Approve","Requests",new{id=Model.RequestId})"
+                    class="button primary" disabled="@(Model.CanApprove ? null : "disabled")">
+                Approve
+            </button>
+
+            <button formaction="@Url.Action("Reject","Requests",new{id=Model.RequestId})"
+                    class="button danger" disabled="@(Model.CanReject ? null : "disabled")">
+                Reject
+            </button>
+
+            <button formaction="@Url.Action("WaitList","Requests",new{id=Model.RequestId})"
+                    class="button" disabled="@(Model.CanWaitlist ? null : "disabled")">
+                Place on Wait-list
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
