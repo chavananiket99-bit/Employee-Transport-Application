@@ -1,0 +1,56 @@
+@model EmployeeTransportApplication.Models.ReportsIndexViewModel
+@{
+    ViewData["Title"] = "Reports";
+    var reports = Model.Reports.Select(report =>
+    {
+        var (category, icon) = report.Action switch
+        {
+            "Routes" => ("Operations", "icon-route"),
+            "Shuttles" => ("Operations", "icon-bus"),
+            "Requests" => ("Requests", "icon-clipboard"),
+            "Users" => ("Users", "icon-users"),
+            _ => ("Reports", "icon-note")
+        };
+        return (report.Name, report.Description, Controller: "Reports", report.Action, Category: category, Icon: icon);
+    }).ToList();
+    reports.Add(("Route and boarding point allocations", "View employee allocations by route and boarding point.", "OperationalReports", "Allocations", "Allocation", "icon-location"));
+    reports.Add(("Route capacity and waiting list summary", "View capacity, occupancy, available seats and waiting demand.", "OperationalReports", "Capacity", "Capacity", "icon-grid"));
+    reports.Add(("Route waiting list", "View current waiting-list entries in queue order.", "OperationalReports", "WaitingList", "Capacity", "icon-list"));
+    reports.Add(("Request decision history", "Review recorded decisions and cancellations.", "OperationalReports", "Decisions", "Requests", "icon-status"));
+    reports.Add(("Recovery allocation records", "Review recorded allocation rates and effective dates.", "OperationalReports", "Recovery", "Recovery", "icon-wallet"));
+    reports.Add(("Approved requests affecting recovery", "Review approved additions, changes and opt-outs for manual reconciliation.", "OperationalReports", "RecoveryChanges", "Recovery", "icon-wallet"));
+    reports.Add(("Shuttle booking and waiting list", "Review booking, cancellation and waiting-list records.", "OperationalReports", "ShuttleBookings", "Operations", "icon-bus"));
+    reports.Add(("Recorded audit and notification events", "Review captured audit and delivery records.", "OperationalReports", "Audit", "Audit", "icon-note"));
+}
+
+<div class="page-top reports-page-heading">
+    <div>
+        <div class="breadcrumb">Employee Transport / Reports</div>
+        <h1>Reports</h1>
+        <div class="page-description">Generate filtered operational reports and export the results.</div>
+    </div>
+</div>
+
+<section class="reports-catalog" aria-labelledby="reports-catalog-heading">
+    <div class="reports-catalog-heading">
+        <div>
+            <h2 id="reports-catalog-heading">Report library</h2>
+            <p>Select a report to view details, apply filters and export results.</p>
+        </div>
+        <span class="reports-catalog-count">@reports.Count reports</span>
+    </div>
+    <div class="reports-grid">
+        @foreach (var report in reports)
+        {
+            <a class="reports-card" asp-controller="@report.Controller" asp-action="@report.Action" asp-route-allEntities="@(report.Controller == "OperationalReports" && report.Action != "Audit" && User.IsInRole("Central Admin") ? "true" : null)" aria-label="Open @report.Name">
+                <div class="reports-card-top">
+                    <span class="reports-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#@report.Icon" /></svg></span>
+                    <span class="reports-card-category">@report.Category</span>
+                </div>
+                <h3>@report.Name</h3>
+                <p>@report.Description</p>
+                <span class="reports-card-action">Open report <span aria-hidden="true">&rarr;</span></span>
+            </a>
+        }
+    </div>
+</section>
