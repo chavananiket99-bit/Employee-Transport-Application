@@ -1,0 +1,208 @@
+@model EmployeeTransportApplication.Models.RequestWorkbenchViewModel
+
+@{
+    ViewData["Title"] = "Request Workbench";
+}
+
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">
+            Employee Transport / Request Workbench
+        </div>
+
+        <h1>Request Workbench</h1>
+
+        <div class="page-description">
+            Review and manage transport requests for your current entity.
+        </div>
+    </div>
+    @if (EmployeeTransportApplication.Services.EntitySelectionRules.IsOperationsAdministrator(User))
+    {
+        <div class="page-actions"><a class="button" asp-controller="Home" asp-action="AdminDashboard">Back to dashboard</a></div>
+    }
+</div>
+
+<nav class="dashboard-route-tabs" aria-label="Request workbench sections">
+    <a class="button @(Model.ActiveTab == "transport" ? "primary" : "")" asp-action="Workbench" asp-route-tab="transport" asp-route-transportPage="@Model.TransportPage" asp-route-transportPageSize="@Model.TransportPageSize" asp-route-transportSearch="@Model.TransportSearch" asp-route-transportStatus="@Model.TransportStatus" asp-route-shuttlePage="@Model.ShuttlePage" asp-route-shuttlePageSize="@Model.ShuttlePageSize" asp-route-shuttleSearch="@Model.ShuttleSearch" asp-route-shuttleStatus="@Model.ShuttleStatus" aria-current="@(Model.ActiveTab == "transport" ? "page" : null)">Transport Requests</a>
+    <a class="button @(Model.ActiveTab == "shuttle" ? "primary" : "")" asp-action="Workbench" asp-route-tab="shuttle" asp-route-transportPage="@Model.TransportPage" asp-route-transportPageSize="@Model.TransportPageSize" asp-route-transportSearch="@Model.TransportSearch" asp-route-transportStatus="@Model.TransportStatus" asp-route-shuttlePage="@Model.ShuttlePage" asp-route-shuttlePageSize="@Model.ShuttlePageSize" asp-route-shuttleSearch="@Model.ShuttleSearch" asp-route-shuttleStatus="@Model.ShuttleStatus" aria-current="@(Model.ActiveTab == "shuttle" ? "page" : null)">Shuttle booking requests</a>
+</nav>
+
+@if (Model.ActiveTab == "transport")
+{
+<section class="panel">
+    <div class="panel-head">
+        <h3>Transport Requests</h3>
+        <form asp-action="Workbench" method="get" class="form-inline" id="transport-page-form">
+            <input type="hidden" name="tab" value="transport" />
+            <label for="transport-search">Search</label><input id="transport-search" name="transportSearch" value="@Model.TransportSearch" maxlength="100" placeholder="Name, token, route, stop" />
+            <label for="transport-status">Status</label><select id="transport-status" name="transportStatus"><option value="">All statuses</option>@foreach (var status in new[] { "Pending", "Approved", "Waitlisted", "Rejected", "Cancelled" }) { <option value="@status" selected="@(Model.TransportStatus == status)">@status</option> }</select>
+            <button class="button small" type="submit">Filter</button>
+            <label for="transport-page-size">Rows per page</label>
+            <select id="transport-page-size" name="transportPageSize" onchange="document.forms.namedItem('transport-page-form')?.requestSubmit()">
+                @foreach (var size in new[] { 10, 25, 50, 100 })
+                {
+                    <option value="@size" selected="@(Model.TransportPageSize == size)">@size</option>
+                }
+            </select>
+        </form>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Request Id</th>
+                    <th>Token No</th>
+                    <th>User Name</th>
+                    <th>Type</th>
+                    <th>Route</th>
+                    <th>Boarding Point</th>
+                    <th>Start Date / Proposed Last Travel Date</th>
+                    <th>End Date</th>
+                    <th>Status</th>
+                    <th>Requested On</th>
+                    <th>Remarks</th>
+                    <th>Decision Comments</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+             @if (!Model.TransportRequests.Any())
+            {
+                <tr>
+                    <td colspan="13">
+                        No transport requests found for the selected entity. Choose MRV or MSPT to view its requests.
+                    </td>
+                </tr>
+            }
+
+             @foreach (var item in Model.TransportRequests)
+            {
+                <tr>
+                    <td>@item.RequestId</td>
+                    <td>@item.TokenNumber</td>
+                    <td>@item.UserName</td>
+                    <td>@item.RequestType</td>
+                    <td>@item.RouteName</td>
+                    <td>@item.BoardingPointName</td>
+                    <td>@item.RequestedStartDate</td>
+                    <td>@item.RequestedEndDate</td>
+                    <td>
+                        @if (item.Status?.Equals("Waitlisted", StringComparison.OrdinalIgnoreCase) == true)
+                        {
+                            <span class="request-status status-gray">Place on Wait-list@(item.WaitingListPosition.HasValue ? $" WL#{item.WaitingListPosition.Value}" : "")</span>
+                        }
+                        else if (item.Status == "Approved")
+                        {
+                            <span class="request-status status-gray">Approved</span>
+                        }
+                        else if (item.Status == "Rejected")
+                        {
+                            <span class="request-status status-gray">Rejected</span>
+                        }
+                        else
+                        {
+                            <span class="request-status status-gray">@item.Status</span>
+                        }
+                    </td>
+                    <td>@item.CreatedOn.ToString("dd-MMM-yyyy")</td>
+                    <td>@item.Remarks</td>
+                    <td>@item.DecisionComments</td>
+                    <td>
+                        @if (item.Status?.Equals("Pending",
+                                StringComparison.OrdinalIgnoreCase) == true)
+                        {
+                            <a asp-action="Review"
+                               asp-route-id="@item.RequestId"
+                               asp-route-tab="transport"
+                               asp-route-transportPage="@Model.TransportPage"
+                               asp-route-transportPageSize="@Model.TransportPageSize"
+                               class="button small primary">
+                                Review
+                            </a>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="table-pager">
+        <span>Showing @(Model.TransportTotalRecords == 0 ? 0 : (Model.TransportPage - 1) * Model.TransportPageSize + 1) to @(Math.Min(Model.TransportPage * Model.TransportPageSize, Model.TransportTotalRecords)) of @Model.TransportTotalRecords records</span>
+        <nav aria-label="Transport request pages">
+            <a class="button small @(Model.TransportPage <= 1 ? "disabled" : "")" asp-action="Workbench" asp-route-tab="transport" asp-route-transportPage="@(Model.TransportPage - 1)" asp-route-transportPageSize="@Model.TransportPageSize" asp-route-transportSearch="@Model.TransportSearch" asp-route-transportStatus="@Model.TransportStatus" aria-disabled="@(Model.TransportPage <= 1)">Previous</a>
+            <span class="pager-current">Page @Model.TransportPage of @Math.Max(1, (int)Math.Ceiling(Model.TransportTotalRecords / (double)Model.TransportPageSize))</span>
+            <a class="button small @(Model.TransportPage >= Math.Ceiling(Model.TransportTotalRecords / (double)Model.TransportPageSize) ? "disabled" : "")" asp-action="Workbench" asp-route-tab="transport" asp-route-transportPage="@(Model.TransportPage + 1)" asp-route-transportPageSize="@Model.TransportPageSize" asp-route-transportSearch="@Model.TransportSearch" asp-route-transportStatus="@Model.TransportStatus" aria-disabled="@(Model.TransportPage >= Math.Ceiling(Model.TransportTotalRecords / (double)Model.TransportPageSize))">Next</a>
+        </nav>
+    </div>
+</section>
+}
+else
+{
+<section class="panel">
+    <div class="panel-head">
+        <h3>Shuttle bookings</h3>
+        <p class="page-description">View employee Interim shuttle bookings.</p>
+        <form asp-action="Workbench" method="get" class="form-inline" id="shuttle-page-form">
+            <input type="hidden" name="tab" value="shuttle" />
+            <label for="shuttle-search">Search</label><input id="shuttle-search" name="shuttleSearch" value="@Model.ShuttleSearch" maxlength="100" placeholder="Traveler, token, guest" />
+            <label for="shuttle-status">Status</label><select id="shuttle-status" name="shuttleStatus"><option value="">All statuses</option>@foreach (var status in new[] { "Pending", "Confirmed", "Approved", "Waitlisted", "Rejected", "Cancelled" }) { <option value="@status" selected="@(Model.ShuttleStatus == status)">@status</option> }</select>
+            <button class="button small" type="submit">Filter</button>
+            <label for="shuttle-page-size">Rows per page</label>
+            <select id="shuttle-page-size" name="shuttlePageSize" onchange="document.forms.namedItem('shuttle-page-form')?.requestSubmit()">
+                @foreach (var size in new[] { 10, 25, 50, 100 })
+                {
+                    <option value="@size" selected="@(Model.ShuttlePageSize == size)">@size</option>
+                }
+            </select>
+        </form>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Route</th>
+                    <th>Travelers</th>
+                    <th>Total Capacity</th>
+                    <th>Booked Seats</th>
+                    <th>Available Seats</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (!Model.ShuttleBookings.Requests.Any())
+            {
+                <tr><td colspan="8">No shuttle bookings found.</td></tr>
+            }
+            @foreach (var booking in Model.ShuttleBookings.Requests)
+            {
+                var capacity = Model.ShuttleBookings.CapacityByBookingId[booking.ShuttleBookingId];
+                <tr>
+                    <td>@booking.ServiceDate.ToString("dd-MMM-yyyy")</td>
+                    <td>@booking.DepartureTime.ToString("HH:mm")</td>
+                    <td>@booking.FromEntity to @booking.ToEntity</td>
+                    <td>@booking.TravelerName</td>
+                    <td>@capacity.TotalCapacity</td>
+                    <td>@capacity.BookedSeats</td>
+                    <td>@capacity.AvailableSeats</td>
+                    <td><span class="request-status status-gray">@booking.Status</span></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="table-pager">
+        <span>Showing @(Model.ShuttleTotalRecords == 0 ? 0 : (Model.ShuttlePage - 1) * Model.ShuttlePageSize + 1) to @(Math.Min(Model.ShuttlePage * Model.ShuttlePageSize, Model.ShuttleTotalRecords)) of @Model.ShuttleTotalRecords records</span>
+        <nav aria-label="Shuttle booking request pages">
+            <a class="button small @(Model.ShuttlePage <= 1 ? "disabled" : "")" asp-action="Workbench" asp-route-tab="shuttle" asp-route-shuttlePage="@(Model.ShuttlePage - 1)" asp-route-shuttlePageSize="@Model.ShuttlePageSize" asp-route-shuttleSearch="@Model.ShuttleSearch" asp-route-shuttleStatus="@Model.ShuttleStatus" aria-disabled="@(Model.ShuttlePage <= 1)">Previous</a>
+            <span class="pager-current">Page @Model.ShuttlePage of @Math.Max(1, (int)Math.Ceiling(Model.ShuttleTotalRecords / (double)Model.ShuttlePageSize))</span>
+            <a class="button small @(Model.ShuttlePage >= Math.Ceiling(Model.ShuttleTotalRecords / (double)Model.ShuttlePageSize) ? "disabled" : "")" asp-action="Workbench" asp-route-tab="shuttle" asp-route-shuttlePage="@(Model.ShuttlePage + 1)" asp-route-shuttlePageSize="@Model.ShuttlePageSize" asp-route-shuttleSearch="@Model.ShuttleSearch" asp-route-shuttleStatus="@Model.ShuttleStatus" aria-disabled="@(Model.ShuttlePage >= Math.Ceiling(Model.ShuttleTotalRecords / (double)Model.ShuttlePageSize))">Next</a>
+        </nav>
+    </div>
+</section>
+}
