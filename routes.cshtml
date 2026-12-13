@@ -1,0 +1,15 @@
+@model EmployeeTransportApplication.Models.RoutesReportViewModel
+@{ ViewData["Title"] = "Routes report"; }
+<div class="page-top"><div><div class="breadcrumb">Reports / Routes</div><h1>Routes report</h1></div><a class="button" asp-controller="Reports" asp-action="Index">Back to reports</a></div>
+<section class="panel"><div class="panel-body"><form method="get" class="form-grid report-filters"><partial name="_ReportEntityFilter" model="Model.EntityFilter" /><div class="field"><label for="search">Search</label><input id="search" name="search" value="@Model.Search" placeholder="Name or code" /></div><div class="field"><label for="routeType">Route type</label><select id="routeType" name="routeType"><option value="">All types</option>@foreach (var value in Model.RouteTypes) { <option selected="@(value == Model.RouteType)">@value</option> }</select></div><div class="field"><label for="active">Status</label><select id="active" name="active"><option value="">All</option><option value="true" selected="@(Model.Active == true)">Active</option><option value="false" selected="@(Model.Active == false)">Inactive</option></select></div><div class="field report-filter-actions"><button class="button primary" type="submit">Apply filters</button><button class="button" type="submit" name="export" value="csv">Export CSV</button></div></form></div></section>
+@if (Model.EntitySelectionRequired)
+{
+    <p class="page-description" role="status">Select MRV or MSPT using the entity switcher in the header to view routes for that entity.</p>
+}
+<section class="panel"><div class="panel-head"><h3>Results (@Model.Rows.Count)</h3></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Code</th><th>Type</th><th>From</th><th>To</th><th>Capacity</th><th>Status</th></tr></thead><tbody>
+@if (Model.Rows.Count == 0)
+{
+    <tr><td colspan="7">@(Model.EntitySelectionRequired ? "Select an entity to view routes." : "No routes match the selected filters.")</td></tr>
+}
+@foreach (var row in Model.Rows) { <tr><td>@row.Name</td><td>@row.Code</td><td>@row.RouteType</td><td>@row.StartLocation</td><td>@row.EndLocation</td><td>@row.Capacity</td><td>@(row.IsActive ? "Active" : "Inactive")</td></tr> }
+</tbody></table></div></section>
