@@ -1,0 +1,4 @@
+@model IReadOnlyList<EmployeeTransportApplication.Models.IntegrationHealthCheck>
+@{ ViewData["Title"] = "Integration health"; }
+<div class="page-top"><div><div class="breadcrumb">Central Admin / Integrations</div><h1>Integration health</h1><div class="page-description">Recent integration and scheduler health checks.</div></div></div>
+<section class="panel"><div class="panel-head"><h3>Health checks</h3><span class="badge blue">@Model.Count records</span></div><div class="table-wrap"><table><thead><tr><th>Integration</th><th>Status</th><th>Checked</th><th>Details</th></tr></thead><tbody>@if (Model.Count == 0) { <tr><td colspan="4">No health checks recorded yet.</td></tr> } else { foreach (var item in Model) { <tr><td>@item.IntegrationName</td><td><span class="badge @(item.Status == "Healthy" ? "green" : "amber")">@item.Status</span></td><td>@item.CheckedOn.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td><td>@item.Details</td></tr> } }</tbody></table></div></section>
