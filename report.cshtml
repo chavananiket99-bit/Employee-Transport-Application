@@ -1,0 +1,49 @@
+@model EmployeeTransportApplication.Models.OperationalReportViewModel
+@{ ViewData["Title"] = Model.Title; }
+<div class="page-top"><div><div class="breadcrumb">Reports / @Model.Title</div><h1>@Model.Title</h1><div class="page-description">@Model.Description</div></div><a class="button" asp-controller="Reports" asp-action="Index">Back to reports</a></div>
+@if (!string.IsNullOrWhiteSpace(Model.Notice))
+{
+    <div class="alert" role="note">@Model.Notice</div>
+}
+<section class="panel">
+    <div class="panel-body">
+        <form method="get" asp-action="@Model.Action" class="form-grid report-filters">
+            @if (Model.UsesAsOf)
+            {
+                <div class="field"><label for="asOf">As-of date</label><input id="asOf" name="asOf" type="date" value="@Model.AsOf?.ToString("yyyy-MM-dd")" /></div>
+            }
+            @if (Model.UsesDateRange)
+            {
+                <div class="field"><label for="from">From date</label><input id="from" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
+                <div class="field"><label for="to">To date</label><input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
+            }
+            @if (Model.Action == "Audit")
+            {
+                <div class="field"><label for="search">Search activity</label><input id="search" name="search" value="@Model.Search" maxlength="100" /></div>
+                <div class="field"><label for="actor">Actor</label><input id="actor" name="actor" value="@Model.Actor" maxlength="100" /></div>
+                <div class="field"><label for="source">Source</label><select id="source" name="source"><option value="">All sources</option>@foreach (var source in new[] { "Audit event", "Audit log", "Notification outbox", "Notification log" }) { <option value="@source" selected="@(Model.Source == source)">@source</option> }</select></div>
+            }
+            @if (Model.CanViewAllEntities)
+            {
+                <div class="field"><label><input type="checkbox" name="allEntities" value="true" checked="@Model.AllEntities" /> All entities</label></div>
+            }
+            <div class="field report-filter-actions"><button class="button primary" type="submit">Apply filters</button><button class="button" type="submit" name="export" value="xlsx">Export Excel</button><button class="button" type="submit" name="export" value="csv">Export CSV</button><button class="button" type="button" onclick="window.print()">Print / Save as PDF</button></div>
+        </form>
+    </div>
+</section>
+<section class="panel">
+    <div class="panel-head"><h3>Results (@Model.Rows.Count)</h3></div>
+    <div class="table-wrap"><table>
+        <thead><tr>@foreach (var column in Model.Columns) { <th scope="col">@column</th> }</tr></thead>
+        <tbody>
+        @if (Model.Rows.Count == 0)
+        {
+            <tr><td colspan="@Model.Columns.Count">No records match the selected filters.</td></tr>
+        }
+        @foreach (var row in Model.Rows)
+        {
+            <tr>@foreach (var cell in row) { <td>@cell</td> }</tr>
+        }
+        </tbody>
+    </table></div>
+</section>
