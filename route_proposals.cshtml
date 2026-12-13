@@ -1,0 +1,83 @@
+@model EmployeeTransportApplication.Models.RouteProposalIndexViewModel
+@{
+    ViewData["Title"] = "Route management";
+    var proposalInput = Model.Form;
+    var routes = ViewBag.Routes as IReadOnlyList<EmployeeTransportApplication.Models.LocationOptionViewModel> ?? [];
+    var routeSelectionRequired = proposalInput.ChangeType is "Modify" or "Cancel";
+    var operatingDays = EmployeeTransportApplication.Services.OperatingDays.Parse(proposalInput.FrequencyDays);
+    var startTime = proposalInput.StartTime?.ToString("HH:mm");
+    var endTime = proposalInput.EndTime?.ToString("HH:mm");
+}
+<div class="page-top"><div><div class="breadcrumb">@EmployeeTransportApplication.Services.EntitySelectionRules.OperationsAdminLabel(User) / Route management</div><h1>Route management</h1><div class="page-description">Submit route additions, modifications or cancellations for Central Admin approval.</div></div><div class="page-actions"><a class="button" asp-controller="Home" asp-action="AdminDashboard">Back to dashboard</a><a class="button" asp-action="Pending">Route change management</a></div></div>
+@if (TempData["Success"] is string success) { <p class="success" role="status">@success</p> }
+<section class="panel">
+    <div class="panel-head"><h2>Submit a route request</h2></div>
+    <form asp-action="Submit" method="post" class="form-grid">
+        @Html.AntiForgeryToken()
+        @Html.ValidationSummary(false, "", new { @class = "validation", role = "alert" })
+        <div class="field"><label for="ChangeType">Change type</label><select id="ChangeType" name="ChangeType"><option value="Add" selected="@(proposalInput.ChangeType == "Add")">Add route</option><option value="Modify" selected="@(proposalInput.ChangeType == "Modify")">Modify route</option><option value="Cancel" selected="@(proposalInput.ChangeType == "Cancel")">Cancel route</option></select></div>
+        <div class="field" id="existing-route-field" hidden="@(!routeSelectionRequired)" style="@(routeSelectionRequired ? "display:grid" : "display:none")"><label for="RouteId">Existing route</label><select id="RouteId" name="RouteId" required="@routeSelectionRequired"><option value="">Select route (required for Modify/Cancel)</option>@foreach (var route in routes) { <option value="@route.Id" selected="@(proposalInput.RouteId == route.Id)">@route.Name</option> }</select></div>
+        <div class="field"><label for="Name">Route name</label><input id="Name" name="Name" value="@proposalInput.Name" maxlength="150" /></div>
+        <div class="field"><label for="RouteType">Route type</label><select id="RouteType" name="RouteType"><option value="">Select route type</option><option value="Pickup" selected="@(string.Equals(proposalInput.RouteType, "Pickup", StringComparison.OrdinalIgnoreCase))">Pick up</option><option value="Drop" selected="@(string.Equals(proposalInput.RouteType, "Drop", StringComparison.OrdinalIgnoreCase))">Drop</option></select></div>
+        <div class="field"><label for="LocationId">Location</label><select id="LocationId" name="LocationId"><option value="">Select location</option>@foreach (var location in Model.Locations) { <option value="@location.Id" selected="@(proposalInput.LocationId == location.Id)">@location.Name</option> }</select></div>
+        <div class="field"><label for="StartLocation">Start location</label><input id="StartLocation" name="StartLocation" value="@proposalInput.StartLocation" maxlength="150" /></div>
+        <div class="field"><label for="EndLocation">End location</label><input id="EndLocation" name="EndLocation" value="@Model.EntityCode" maxlength="150" readonly aria-readonly="true" /></div>
+        <div class="field"><label for="StartTime">Start time</label><input id="StartTime" name="StartTime" type="time" value="@startTime" /></div>
+        <div class="field"><label for="EndTime">End time</label><input id="EndTime" name="EndTime" type="time" value="@endTime" /></div>
+        <div class="field"><label for="Capacity">Vehicle capacity</label><input id="Capacity" name="Capacity" type="number" min="1" max="1000" value="@proposalInput.Capacity" required /></div>
+        <div class="field"><label for="WaitlistLimit">Waitlist limit</label><input id="WaitlistLimit" name="WaitlistLimit" type="number" min="0" max="1000" value="@proposalInput.WaitlistLimit" required /></div>
+        <input id="FrequencyDays" name="FrequencyDays" type="hidden" value="@proposalInput.FrequencyDays" />
+        <div class="field form-span">
+            <label for="route-proposal-frequency">Operating frequency</label>
+            <select id="route-proposal-frequency" aria-describedby="route-proposal-frequency-help">
+                <option value="">Select frequency</option>
+                <option value="weekdays">Weekdays (Monday to Friday)</option>
+                <option value="monday-saturday">Monday to Saturday</option>
+                <option value="weekend">Weekend (Saturday to Sunday)</option>
+                <option value="sunday">Only Sunday</option>
+                <option value="all-days">All Days (Monday to Sunday)</option>
+                <option value="custom">Custom operating days</option>
+            </select>
+            <small id="route-proposal-frequency-help">Select a preset or choose individual operating days below.</small>
+        </div>
+        <fieldset class="field full field-group">
+            <legend>Operating days</legend>
+            <div class="checkbox-grid" data-route-proposal-days>
+                @foreach (var day in EmployeeTransportApplication.Services.OperatingDays.All)
+                {
+                    <label class="day-checkbox">
+                        <input type="checkbox" value="@day" checked="@(operatingDays.Contains(day, StringComparer.OrdinalIgnoreCase))" />
+                        <span>@day</span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <div class="field"><label for="DriverName">Driver name</label><input id="DriverName" name="DriverName" value="@proposalInput.DriverName" maxlength="200" /></div>
+        <div class="field"><label for="DriverContactNo">Contact no</label><input id="DriverContactNo" name="DriverContactNo" type="tel" value="@proposalInput.DriverContactNo" maxlength="20" /></div>
+        <div class="field"><label for="VehicleNumber">Vehicle number</label><input id="VehicleNumber" name="VehicleNumber" value="@proposalInput.VehicleNumber" maxlength="50" /></div>
+        <div class="field"><label for="VehicleType">Vehicle type</label><input id="VehicleType" name="VehicleType" value="@proposalInput.VehicleType" maxlength="100" /></div>
+        <div class="field form-span"><label for="Reason">Business reason</label><textarea id="Reason" name="Reason" rows="3" maxlength="200">@proposalInput.Reason</textarea></div>
+        <div class="form-actions form-span"><a class="button" asp-controller="Home" asp-action="AdminDashboard">Cancel</a><button class="button primary" type="submit">Submit for approval</button></div>
+    </form>
+</section>
+@if (ViewBag.Error is string error) { <p class="validation" role="alert">@error</p> }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/route-proposal-days.js"></script>
+    <script>
+        (() => {
+            const changeType = document.getElementById('ChangeType');
+            const routeField = document.getElementById('existing-route-field');
+            const route = document.getElementById('RouteId');
+            const syncRouteField = () => {
+                const requiresRoute = changeType.value === 'Modify' || changeType.value === 'Cancel';
+                routeField.hidden = !requiresRoute;
+                routeField.style.display = requiresRoute ? 'grid' : 'none';
+                route.required = requiresRoute;
+                if (!requiresRoute) route.value = '';
+            };
+            changeType.addEventListener('change', syncRouteField);
+            syncRouteField();
+        })();
+    </script>
+}
