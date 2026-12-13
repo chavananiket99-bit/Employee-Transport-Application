@@ -1,0 +1,131 @@
+@model EmployeeTransportApplication.Models.RouteCapacityIndexViewModel
+@{
+    ViewData["Title"] = "Routes & capacity";
+    var success = TempData["Success"] as string;
+    var error = TempData["Error"] as string;
+    var canEdit = EmployeeTransportApplication.Services.EntitySelectionRules.IsOperationsAdministrator(User);
+}
+<link rel="stylesheet" href="~/css/route-capacity.css" asp-append-version="true" />
+<div class="route-capacity-page" data-updated="@(success == "Route capacity updated." ? "true" : "false")">
+    <header class="page-top">
+        <div class="route-capacity-title">
+            <div class="breadcrumb">Employee Transport / Routes &amp; Capacity</div>
+            <h1>Routes &amp; capacity</h1>
+            <p>View route capacity, available seats, and current waitlist demand.</p>
+        </div>
+        @if (canEdit)
+        {
+            <div class="page-actions"><a class="button route-capacity-back" asp-controller="Home" asp-action="AdminDashboard">Back to dashboard</a></div>
+        }
+    </header>
+    <div class="route-capacity-toolbar">
+        <form asp-action="Index" method="get" class="route-capacity-filter">
+            <div class="route-capacity-date">
+                <label for="asOf">As-of date</label>
+                <div class="route-capacity-date-input">
+                    <svg aria-hidden="true"><use href="#icon-calendar"></use></svg>
+                    <input type="date" id="asOf" name="asOf" value="@Model.AsOfDate.ToString("yyyy-MM-dd")" />
+                </div>
+            </div>
+            <button class="button primary" type="submit">Refresh</button>
+        </form>
+    </div>
+
+    @if (success is not null) { <p class="success" role="status">@success</p> }
+    @if (error is not null) { <p class="validation route-capacity-server-error" role="alert">@error</p> }
+    <section class="panel route-capacity-panel" aria-labelledby="route-capacity-heading">
+        <div class="route-capacity-panel-heading">
+            <h2 id="route-capacity-heading">Route overview</h2>
+            <p>Capacity and occupancy as of @Model.AsOfDate.ToString("dd MMM yyyy"). Waiting list reflects current demand.</p>
+        </div>
+        <div class="table-wrap route-capacity-table-wrap" role="region" aria-label="Route capacity list" tabindex="0">
+            <table class="route-capacity-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Route</th>
+                        <th scope="col">Vehicle capacity</th>
+                        <th scope="col">Occupied seats</th>
+                        <th scope="col">Available seats</th>
+                        <th scope="col">Waiting list</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (!Model.Routes.Any())
+                {
+                    <tr><td class="empty-state" colspan="5">No active routes are configured.</td></tr>
+                }
+                @foreach (var route in Model.Routes)
+                {
+                    var utilization = route.Capacity > 0 ? Math.Min(100.0, 100.0 * route.AllocatedSeats / route.Capacity) : 0;
+                    var isFull = route.AvailableCapacity == 0;
+                    var statusClass = isFull ? "is-full" : utilization <= 60 ? "is-healthy" : utilization <= 85 ? "is-near" : "is-high";
+                    var statusText = isFull ? "Full capacity" : utilization <= 60 ? "Healthy" : utilization <= 85 ? "Near full" : "High utilization";
+                    var availableClass = isFull ? "is-full" : route.AvailableCapacity * 100.0 / route.Capacity <= 20 ? "is-near" : "is-healthy";
+                    <tr data-route-id="@route.RouteId">
+                        <td class="route-capacity-route">
+                            <div class="route-capacity-route-info">
+                                <span class="route-capacity-icon" aria-hidden="true"><svg><use href="#icon-route"></use></svg></span>
+                                <div>
+                                    <strong>@route.RouteName</strong>
+                                    @if (!string.IsNullOrWhiteSpace(route.StartLocation) || !string.IsNullOrWhiteSpace(route.EndLocation))
+                                    {
+                                        <div class="route-capacity-subtitle">@route.StartLocation &rarr; @route.EndLocation</div>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Vehicle capacity">
+                            @if (canEdit)
+                            {
+                                <form asp-action="UpdateCapacity" method="post" class="route-capacity-form" id="capacity-form-@route.RouteId">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="routeId" value="@route.RouteId" />
+                                    <input type="hidden" name="asOf" value="@Model.AsOfDate.ToString("yyyy-MM-dd")" />
+                                    <label class="route-capacity-sr-only" for="capacity-@route.RouteId">Capacity for @route.RouteName</label>
+                                    <div class="route-capacity-controls">
+                                        <input id="capacity-@route.RouteId" type="number" name="capacity" min="1" max="1000" step="1" value="@route.Capacity" required aria-describedby="capacity-error-@route.RouteId" />
+                                        <button class="button route-capacity-cancel-desktop" type="reset" aria-label="Cancel capacity change for @route.RouteName">Cancel</button>
+                                        <button class="button primary route-capacity-save-desktop" type="submit" aria-label="Save capacity for @route.RouteName"><span class="route-capacity-spinner" aria-hidden="true"></span><span class="route-capacity-button-text">Save</span></button>
+                                    </div>
+                                    <span id="capacity-error-@route.RouteId" class="route-capacity-error" aria-live="polite"></span>
+                                </form>
+                            }
+                            else { <span class="route-capacity-count">@route.Capacity seats</span> }
+                        </td>
+                        <td data-label="Occupied seats">
+                            <div class="route-capacity-count">@route.AllocatedSeats seats</div>
+                            <div class="route-capacity-progress @statusClass" role="progressbar" aria-label="Capacity utilization for @route.RouteName" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Math.Round(utilization)" aria-valuetext="@route.AllocatedSeats of @route.Capacity seats occupied">
+                                <span style="width: @utilization.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+                            </div>
+                            <span class="route-capacity-status @statusClass" title="Based on occupied seats and vehicle capacity">
+                                @if (isFull) { <svg aria-hidden="true"><use href="#icon-alert"></use></svg> } else { <span class="route-capacity-dot" aria-hidden="true"></span> }
+                                @statusText
+                            </span>
+                        </td>
+                        <td data-label="Available seats"><span class="route-capacity-badge @availableClass">@route.AvailableCapacity seats</span></td>
+                        <td data-label="Waiting list">
+                            <span class="route-capacity-badge @(route.WaitlistCount > 0 ? "is-near" : "is-neutral")">@route.WaitlistCount @(route.WaitlistCount == 1 ? "person" : "people")</span>
+                            @if (route.WaitingListDetails.Count > 0)
+                            {
+                                <div class="route-capacity-waitlist">
+                                    @foreach (var entry in route.WaitingListDetails) { <div>@entry</div> }
+                                </div>
+                            }
+                            @if (canEdit)
+                            {
+                                <div class="route-capacity-mobile-actions">
+                                    <button class="button" type="reset" form="capacity-form-@route.RouteId" aria-label="Cancel capacity change for @route.RouteName">Cancel</button>
+                                    <button class="button primary route-capacity-save-mobile" type="submit" form="capacity-form-@route.RouteId" aria-label="Save capacity for @route.RouteName"><span class="route-capacity-spinner" aria-hidden="true"></span><span class="route-capacity-button-text">Save</span></button>
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/route-capacity.js" asp-append-version="true"></script>
+}
