@@ -1,0 +1,32 @@
+@model IReadOnlyList<EmployeeTransportApplication.Models.RouteProposalRowViewModel>
+@{
+    ViewData["Title"] = "Route change approvals";
+}
+<div class="page-top"><div><div class="breadcrumb">Central Admin / Route governance</div><h1>Route change approvals</h1><div class="page-description">Review proposed route additions, modifications and cancellations submitted by MRV/MSPT Admins.</div></div><a class="button" asp-controller="CentralAdmin" asp-action="Index">Route monitoring</a></div>
+@if (TempData["Success"] is string success) { <p class="success" role="status">@success</p> }
+@if (TempData["Error"] is string error) { <p class="validation" role="alert">@error</p> }
+<section class="panel">
+    <div class="table-wrap" role="region" aria-label="Route change approval requests" tabindex="0">
+        <table><thead><tr><th>Entity</th><th>Submitted</th><th>Submitter</th><th>Change</th><th>Route name</th><th>Reason</th><th>Proposed details</th><th>Status</th><th>Decision</th></tr></thead><tbody>
+        @if (Model.Count == 0) { <tr><td colspan="9">No route change requests found.</td></tr> }
+        @foreach (var proposal in Model)
+        {
+            <tr>
+                <td>@proposal.EntityName</td><td>@proposal.SubmittedOn.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td><td>@proposal.SubmittedByName</td><td>@proposal.ChangeType</td><td>@proposal.RouteName</td><td>@proposal.Reason</td>
+                <td>@if (!string.IsNullOrWhiteSpace(proposal.ProposedValues)) { <details><summary>View proposal</summary><pre>@proposal.ProposedValues</pre></details> }</td><td>@proposal.Status</td>
+                <td>
+                    @if (proposal.Status == "Pending")
+                    {
+                        <form asp-action="Decide" method="post" class="form-inline">
+                            @Html.AntiForgeryToken()<input type="hidden" name="id" value="@proposal.ProposalId" />
+                            <label for="remarks-@proposal.ProposalId">Decision comments</label><input id="remarks-@proposal.ProposalId" name="remarks" maxlength="500" placeholder="Comments" />
+                            <button class="button small" type="reset">Cancel</button><button class="button small primary" type="submit" name="approve" value="true">Approve</button><button class="button small danger" type="submit" name="approve" value="false">Reject</button>
+                        </form>
+                    }
+                    else { <span>@proposal.DecisionReason</span> }
+                </td>
+            </tr>
+        }
+        </tbody></table>
+    </div>
+</section>
