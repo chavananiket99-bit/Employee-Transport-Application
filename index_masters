@@ -1,0 +1,596 @@
+@model EmployeeTransportApplication.Models.MasterPageViewModel
+@using EmployeeTransportApplication.Models
+@{
+    ViewData["Title"] = Model.Title;
+    var editing = Model.IsEditing;
+    var openDrawer = editing || !ViewData.ModelState.IsValid;
+    var routes = ViewBag.Routes as List<RouteMaster> ?? [];
+    var points = ViewBag.BoardingPoints as List<BoardingPointMaster> ?? [];
+    var internalShuttleBoardingPoints = ViewBag.InternalShuttleBoardingPoints as List<BoardingPointMaster> ?? [];
+    var isInterimShuttle = string.Equals(Model.Input.ShuttleType, "Interim", StringComparison.OrdinalIgnoreCase);
+    var entities = ViewBag.Entities as List<EntityMaster> ?? [];
+    var shuttleEntities = entities
+        .Where(x => x.Name is "Mahindra Research Valley (MRV)" or "Mahindra SUV Proving Track (MSPT)")
+        .ToList();
+    var locations = ViewBag.Locations as List<LocationMaster> ?? [];
+    var users = ViewBag.Users as List<UserMaster> ?? [];
+    var roles = ViewBag.Roles as List<RoleMaster> ?? [];
+    var statuses = ViewBag.Statuses as IReadOnlyList<string> ?? [];
+    var isContractEmployee = User.IsInRole("Contract Employee");
+    var showCodeColumn = Model.Key != "routes";
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Employee Transport / Master data / @Model.Title</div>
+        <h1>@Model.Title</h1>
+        <div class="page-description">Maintain approved reference data used by routes, requests, shuttle operations, and recovery.</div>
+    </div>
+    <div class="page-actions">
+        <a class="button" asp-controller="Home" asp-action="Index">Back to dashboard</a>
+        @if (!isContractEmployee)
+        {
+            <button class="button primary" type="button" data-master-drawer-open>Add record</button>
+        }
+        <a class="button primary" asp-action="Index" asp-route-key="@Model.Key">Refresh records</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="status">@success</div>
+}
+@if (!openDrawer && ViewBag.Error is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="master-layout">
+    @if (!isContractEmployee)
+    {
+    <div class="master-drawer-backdrop" data-master-drawer-backdrop @(!openDrawer ? "hidden" : "")></div>
+    <section class="panel master-editor-panel @(openDrawer ? "is-open" : "")" data-master-drawer data-master-drawer-editing="@openDrawer.ToString().ToLowerInvariant()" aria-labelledby="master-drawer-title">
+        <div class="panel-head">
+            <div><h3 id="master-drawer-title">@(editing ? "Edit record" : "Add record")</h3><div class="panel-caption">Changes apply to the selected entity workspace.</div></div>
+            <span class="badge blue">@Model.Title</span>
+            <button class="drawer-close" type="button" data-master-drawer-close aria-label="Close editor">×</button>
+        </div>
+        <div class="panel-body">
+            <form asp-action="Save" method="post" class="form-grid">
+                @if (openDrawer && ViewBag.Error is string editorError)
+                {
+                    <div class="alert alert-danger field full" role="alert">@editorError</div>
+                }
+                <div asp-validation-summary="All" class="validation field full" role="alert"></div>
+                <input type="hidden" asp-for="Key" value="@Model.Key" />
+                <input type="hidden" asp-for="Input.Id" />
+                <input type="hidden" name="search" value="@Model.Query.Search" />
+                <input type="hidden" name="status" value="@Model.Query.Status" />
+                <input type="hidden" name="shuttleType" value="@Model.Query.ShuttleType" />
+                <input type="hidden" name="sort" value="@Model.Query.Sort" />
+                <input type="hidden" name="direction" value="@Model.Query.Direction" />
+                <input type="hidden" name="page" value="@Model.Query.Page" />
+                <input type="hidden" name="pageSize" value="@Model.Query.PageSize" />
+                @if (Model.Key != "user-role-mapping")
+                {
+                    <input type="hidden" asp-for="Input.StringId" />
+                }
+                @if (Model.Key != "route-mapping" && Model.Key != "user-role-mapping" && Model.Key != "escalations" && Model.Key != "shuttle-timetable")
+                {
+                    <div class="field"><label asp-for="Input.Name">@(Model.Key == "routes" ? "Route name" : "Name") <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.Name" required /><span asp-validation-for="Input.Name" class="validation"></span></div>
+                }
+                @if (Model.Key == "users")
+                {
+                    <div class="field"><label asp-for="Input.Code">Token number</label><input asp-for="Input.Code" required /><span asp-validation-for="Input.Code" class="validation"></span></div>
+                    <div class="field"><label asp-for="Input.Detail1">Email</label><input asp-for="Input.Detail1" type="email" /></div>
+                    <div class="field"><label asp-for="Input.Detail2">Mobile number</label><input asp-for="Input.Detail2" /></div>
+                    <div class="field"><label asp-for="Input.Detail3">Password</label><input asp-for="Input.Detail3" type="password" autocomplete="new-password" required="@(editing ? null : "required")" aria-describedby="master-password-help" /><small id="master-password-help">Leave blank when editing to keep the current password.</small></div>
+                }
+                @if (Model.Key == "user-role-mapping")
+                {
+                    <div class="field"><label asp-for="Input.StringId">User</label><select asp-for="Input.StringId" required><option value="">Select user</option>@foreach (var item in users) {
+                        <option value="@item.UserId">@item.UserName (@item.Tokennumber)</option>
+                    }
+                </select><span asp-validation-for="Input.StringId" class="validation"></span></div>
+                <div class="field"><label asp-for="Input.Long1">Role</label><select asp-for="Input.Long1" required><option value="">Select role</option>@foreach (var item in roles) {
+                    <option value="@item.RoleId">@item.RoleName</option>
+                }
+            </select><span asp-validation-for="Input.Long1" class="validation"></span></div>
+        }
+        @if (Model.Key == "route-mapping")
+        {
+            var selectedRoute = routes.FirstOrDefault(x => x.Id == Model.Input.Long1);
+            var selectedBoardingPoint = points.FirstOrDefault(x => x.Id == Model.Input.Long2);
+            <div class="field route-mapping-field">
+                <label for="mapping-route">Route <span class="required-indicator" aria-hidden="true">*</span></label>
+                <div class="master-combobox" data-master-combobox>
+                    <input id="mapping-route" class="combobox-input" type="text" value="@(selectedRoute is null ? "" : $"{selectedRoute.Name} - {selectedRoute.Location?.Entity?.Name}")" placeholder="Search or select route" autocomplete="off" role="combobox" aria-controls="mapping-route-options" aria-expanded="false" aria-autocomplete="list" data-combobox-input required />
+                    <input asp-for="Input.Long1" type="hidden" data-combobox-value />
+                    <div id="mapping-route-options" class="combobox-options" data-combobox-options role="listbox" aria-label="Routes">
+                        @foreach (var item in routes)
+                        {
+                            <button type="button" class="combobox-option" data-value="@item.Id" data-label="@(item.Name + " - " + item.Location?.Entity?.Name)" role="option">@item.Name - @item.Location?.Entity?.Name</button>
+                        }
+                    </div>
+                </div>
+                <span asp-validation-for="Input.Long1" class="validation"></span>
+            </div>
+
+            <div class="field route-mapping-field">
+                <label for="mapping-boarding-point">Boarding Point <span class="required-indicator" aria-hidden="true">*</span></label>
+                <div class="master-combobox" data-master-combobox>
+                    <input id="mapping-boarding-point" class="combobox-input" type="text" value="@(selectedBoardingPoint is null ? "" : selectedBoardingPoint.Name)" placeholder="Search or select boarding point" autocomplete="off" role="combobox" aria-controls="mapping-point-options" aria-expanded="false" aria-autocomplete="list" data-combobox-input required />
+                    <input asp-for="Input.Long2" type="hidden" data-combobox-value />
+                    <div id="mapping-point-options" class="combobox-options" data-combobox-options role="listbox" aria-label="Boarding points">
+                        @foreach (var item in points)
+                        {
+                            <button type="button" class="combobox-option" data-value="@item.Id" data-label="@item.Name" role="option">@item.Name</button>
+                        }
+                    </div>
+                </div>
+                <span asp-validation-for="Input.Long2" class="validation"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Input.Time1">Pickup time</label>
+                <input asp-for="Input.Time1" type="time" required />
+            </div>
+        }
+        @if (Model.Key == "locations")
+        {
+            <div class="field"><label asp-for="Input.Long1">Entity <span class="required-indicator" aria-hidden="true">*</span></label><select asp-for="Input.Long1" required><option value="">Select entity</option>@foreach (var item in entities) {
+                <option value="@item.Id">@item.Name (@item.Code)</option>
+            }
+        </select><span asp-validation-for="Input.Long1" class="validation"></span></div>
+    }
+    @if (Model.Key != "route-mapping" && Model.Key != "complaints-feedback" && Model.Key != "users" && Model.Key != "user-role-mapping" && Model.Key != "locations" && Model.Key != "boarding-points" && Model.Key != "routes" && Model.Key != "vendors" && Model.Key != "shuttle-timetable" && Model.Key != "escalations" && Model.Key != "statuses")
+    {
+        <div class="field"><label asp-for="Input.Code">Code</label><input asp-for="Input.Code" /></div>
+    }
+    @if (Model.Key == "routes")
+    {
+        <div class="field"><label asp-for="Input.Detail1">Route type</label><select asp-for="Input.Detail1" required><option value="">Select route type</option><option value="Pickup">Pickup</option><option value="Drop">Drop</option></select></div>
+        <div class="field"><label asp-for="Input.Long1">Entity - Location <span class="required-indicator" aria-hidden="true">*</span></label><select asp-for="Input.Long1" data-route-entity-selector required><option value="">Select Entity - Location</option>@foreach (var item in locations) {
+            <option value="@item.Id" data-end-location="@item.Entity?.Name">@item.Entity?.Name - @item.Name</option>
+        }
+    </select><span asp-validation-for="Input.Long1" class="validation"></span></div>
+    <div class="field"><label asp-for="Input.Detail2">Start location <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.Detail2" required /><span asp-validation-for="Input.Detail2" class="validation"></span></div>
+        <div class="field"><label for="route-end-location">End location</label><input id="route-end-location" value="@Model.Input.Detail3" readonly aria-readonly="true" placeholder="Select entity - location" /></div>
+    <div class="field"><label asp-for="Input.Time1">Start time <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.Time1" type="time" required /><span asp-validation-for="Input.Time1" class="validation"></span></div>
+    <div class="field"><label asp-for="Input.Time2">End time</label><input asp-for="Input.Time2" type="time" /></div>
+    <div class="field"><label asp-for="Input.Decimal1">Total distance (km)</label><input asp-for="Input.Decimal1" type="text" /></div>
+    <div class="field"><label asp-for="Input.Int2">Maximum capacity (seats)</label><input asp-for="Input.Int2" type="number" min="1" required /></div>
+    <div class="field"><label asp-for="Input.WaitlistLimit">Waitlist limit</label><input asp-for="Input.WaitlistLimit" type="number" min="0" required /><span asp-validation-for="Input.WaitlistLimit" class="validation"></span></div>
+    <div class="field"><label asp-for="Input.DriverName">Driver name <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.DriverName" maxlength="200" required /><span asp-validation-for="Input.DriverName" class="validation"></span></div>
+    <div class="field"><label asp-for="Input.DriverContactNo">Contact No <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.DriverContactNo" type="tel" maxlength="20" required /><span asp-validation-for="Input.DriverContactNo" class="validation"></span></div>
+    <div class="field"><label asp-for="Input.VehicleNumber">Vehicle No <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.VehicleNumber" maxlength="50" required /><span asp-validation-for="Input.VehicleNumber" class="validation"></span></div>
+    <div class="field"><label asp-for="Input.VehicleType">Vehicle Type <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.VehicleType" maxlength="100" required /><span asp-validation-for="Input.VehicleType" class="validation"></span></div>
+    <div class="field"><label asp-for="Input.Decimal2">Recovery Amount <span class="required-indicator" aria-hidden="true">*</span></label><input asp-for="Input.Decimal2" type="text" required /><span asp-validation-for="Input.Decimal2" class="validation"></span></div>
+    }
+@if (Model.Key == "boarding-points")
+{
+    <div class="field">
+        <label asp-for="Input.BoardingPointType">Boarding Point Type <span class="required-indicator" aria-hidden="true">*</span></label>
+        <select asp-for="Input.BoardingPointType" required>
+            <option value="">Select boarding point type</option>
+            <option value="Route">Route</option>
+            <option value="Internal">Internal</option>
+            <option value="Interim">Interim</option>
+        </select>
+        <span asp-validation-for="Input.BoardingPointType" class="validation"></span>
+    </div>
+    <div class="field">
+        <label asp-for="Input.Detail1">Latitude</label>
+        <input asp-for="Input.Detail1" type="text" maxlength="50" />
+    </div>
+
+    <div class="field">
+        <label asp-for="Input.Detail2">Longitude</label>
+        <input asp-for="Input.Detail2" type="text" maxlength="50" />
+    </div>
+}
+
+@if (Model.Key == "shuttle-timetable")
+{
+    <div class="field">
+        <label asp-for="Input.ShuttleType">Shuttle Type <span class="required-indicator" aria-hidden="true">*</span></label>
+        <select asp-for="Input.ShuttleType" required>
+            <option value="Internal">Internal</option>
+            <option value="Interim">Interim (MRV ↔ MSPT)</option>
+        </select>
+        <span asp-validation-for="Input.ShuttleType" class="validation"></span>
+    </div>
+    <div class="field shuttle-entity-fields" style="@(isInterimShuttle ? "" : "display:none")">
+        <label for="shuttle-from-entity">Pickup Entity <span class="required-indicator" aria-hidden="true">*</span></label>
+        <select asp-for="Input.Long1" id="shuttle-from-entity">
+            <option value="">Select Entity</option>
+            @foreach (var item in shuttleEntities)
+            {
+                <option value="@item.Id">@item.Name</option>
+            }
+        </select>
+        <span asp-validation-for="Input.Long1" class="validation"></span>
+    </div>
+    <div class="field shuttle-entity-fields" style="@(isInterimShuttle ? "" : "display:none")">
+        <label for="shuttle-to-entity">Drop Entity <span class="required-indicator" aria-hidden="true">*</span></label>
+        <select id="shuttle-to-entity">
+            <option value="">Select Entity</option>
+            @foreach (var item in shuttleEntities)
+            {
+                <option value="@item.Id">@item.Name</option>
+            }
+        </select>
+        <input asp-for="Input.Long2" type="hidden" id="shuttle-to-entity-value" />
+    </div>
+    <div class="field shuttle-point-fields" style="@(isInterimShuttle ? "display:none" : "")">
+        <label for="shuttle-from-point">Pickup boarding point <span class="required-indicator" aria-hidden="true">*</span></label>
+        <select asp-for="Input.FromBoardingPointId" id="shuttle-from-point">
+            <option value="">Select Internal pickup boarding point</option>
+            @foreach (var item in internalShuttleBoardingPoints)
+            {
+                <option value="@item.Id">@item.Name</option>
+            }
+        </select>
+        <span asp-validation-for="Input.FromBoardingPointId" class="validation"></span>
+    </div>
+    <div class="field shuttle-point-fields" style="@(isInterimShuttle ? "display:none" : "")">
+        <label for="shuttle-to-point">Drop boarding point <span class="required-indicator" aria-hidden="true">*</span></label>
+        <select asp-for="Input.ToBoardingPointId" id="shuttle-to-point">
+            <option value="">Select Internal drop boarding point</option>
+            @foreach (var item in internalShuttleBoardingPoints)
+            {
+                <option value="@item.Id">@item.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="field">
+        <label asp-for="Input.Time1">Departure time</label>
+        <input asp-for="Input.Time1" type="time" required />
+        <span asp-validation-for="Input.Time1" class="validation"></span>
+    </div>
+
+    <div class="field">
+        <label asp-for="Input.Time2">Arrival time</label>
+        <input asp-for="Input.Time2" type="time" />
+    </div>
+
+    <div class="field">
+        <label asp-for="Input.Int1">Capacity (seats)</label>
+        <input asp-for="Input.Int1" type="number" min="1" value="@(Model.Input.Int1 ?? 30)" required />
+        <span asp-validation-for="Input.Int1" class="validation"></span>
+    </div>
+    <input type="hidden" asp-for="Input.Int2" />
+
+    }
+@if (Model.Key is "routes" or "shuttle-timetable")
+{
+    <div class="field full">
+        <label for="timetable-frequency">Operating Frequency <span class="required-indicator" aria-hidden="true">*</span></label>
+        <select id="timetable-frequency" required aria-required="true" aria-describedby="timetable-frequency-help">
+            <option value="">Select frequency</option>
+            <option value="weekdays">Weekdays (Monday to Friday)</option>
+            <option value="monday-saturday">Monday to Saturday</option>
+            <option value="weekend">Weekend (Saturday to Sunday)</option>
+            <option value="sunday">Only Sunday</option>
+            <option value="all-days">All Days (Monday to Sunday)</option>
+            <option value="custom">Custom operating days</option>
+        </select>
+        <small id="timetable-frequency-help">Select a preset or choose individual operating days below.</small>
+    </div>
+
+    <fieldset class="field full field-group">
+        <legend>Operating days</legend>
+        <div class="checkbox-grid" data-timetable-days>
+            @foreach (var day in EmployeeTransportApplication.Services.OperatingDays.All)
+            {
+                <label class="day-checkbox">
+                    <input type="checkbox" name="Input.Days" value="@day" checked="@(Model.Input.Days.Contains(day, StringComparer.OrdinalIgnoreCase))" />
+                    <span>@day</span>
+                </label>
+            }
+        </div>
+        <span asp-validation-for="Input.Days" class="validation"></span>
+    </fieldset>
+
+    }
+@if (Model.Key == "notification-templates")
+{
+    <div class="field"><label asp-for="Input.Detail1">Subject</label><input asp-for="Input.Detail1" /></div>
+    <div class="field full"><label asp-for="Input.Detail2">Body</label><textarea asp-for="Input.Detail2" rows="5"></textarea></div>
+}
+@if (Model.Key == "vendors")
+{
+    <div class="field"><label asp-for="Input.Detail1">Contact person</label><input asp-for="Input.Detail1" /></div>
+    <div class="field"><label asp-for="Input.Detail2">Email</label><input asp-for="Input.Detail2" type="email" /></div>
+    <div class="field"><label asp-for="Input.Detail3">Phone number</label><input asp-for="Input.Detail3" /></div>
+}
+@if (Model.Key == "escalations")
+{
+    <div class="field">
+        <label asp-for="Input.Name">Escalation type</label>
+        <select asp-for="Input.Name" required>
+            <option value="">Select Escalation Type</option>
+            <option value="Route Request">Route Request</option>
+            <option value="Complaint">Complaint</option>
+            <option value="Shuttle Booking">Shuttle Booking</option>
+        </select>
+    </div>
+
+    <div class="field">
+        <label asp-for="Input.Code">Escalation level</label>
+        <select asp-for="Input.Code" required>
+            <option value="">Select Level</option>
+            <option value="1">Level 1</option>
+            <option value="2">Level 2</option>
+            <option value="3">Level 3</option>
+        </select>
+    </div>
+
+    <div class="field">
+        <label asp-for="Input.Long1">Role</label>
+        <select asp-for="Input.Long1" required>
+            <option value="">Select Role</option>
+            @foreach (var role in roles)
+            {
+                <option value="@role.RoleId">
+                    @role.RoleName
+                </option>
+            }
+        </select>
+    </div>
+
+    <div class="field">
+        <label asp-for="Input.Int1">Escalation delay (hours)</label>
+        <input asp-for="Input.Int1"
+               type="number"
+               min="1"
+               required />
+    </div>
+
+    <div class="field full">
+        <label asp-for="Input.Description">Description</label>
+        <textarea asp-for="Input.Description"
+                  rows="3"></textarea>
+    </div>
+}
+@if (Model.Key == "complaints-feedback")
+{
+    <div class="field"><label asp-for="Input.Detail2">Feedback type</label><select asp-for="Input.Detail2"><option>Complaint</option><option>Feedback</option></select></div>
+    <div class="field"><label asp-for="Input.Detail3">Status</label><select asp-for="Input.Detail3">@foreach (var status in statuses) { <option>@status</option> }</select></div>
+    <div class="field full"><label asp-for="Input.Description">Resolution</label><textarea asp-for="Input.Description" rows="3"></textarea></div>
+}
+@if (Model.Key != "route-mapping" && Model.Key != "notification-templates" && Model.Key != "complaints-feedback" && Model.Key != "users" && Model.Key != "user-role-mapping" && Model.Key != "escalations")
+{
+    <div class="field full"><label asp-for="Input.Description">Description</label><textarea asp-for="Input.Description" rows="2"></textarea></div>
+}
+<div class="field full form-actions"><label class="active-toggle"><input asp-for="Input.IsActive" /> Active record</label>
+    <a class="button" asp-action="Index" asp-route-key="@Model.Key" asp-route-search="@Model.Query.Search" asp-route-status="@Model.Query.Status" asp-route-shuttleType="@Model.Query.ShuttleType" asp-route-sort="@Model.Query.Sort" asp-route-direction="@Model.Query.Direction" asp-route-page="@Model.Query.Page" asp-route-pageSize="@Model.Query.PageSize">Cancel</a>
+    <button class="button primary" type="submit">@(editing ? "Save changes" : "Add record")</button>
+</div>
+</form>
+</div>
+    </section>
+
+@if (Model.Key is "routes" or "shuttle-timetable")
+{
+    <script>
+        (() => {
+            const preset = document.querySelector('select#timetable-frequency');
+            const checkboxes = [...document.querySelectorAll('input[type="checkbox"][name="Input.Days"]')];
+            const selections = new Map([
+                ['weekdays', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']],
+                ['monday-saturday', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']],
+                ['weekend', ['Saturday', 'Sunday']],
+                ['sunday', ['Sunday']],
+                ['all-days', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']]
+            ]);
+            if (!preset) return;
+
+            preset.addEventListener('change', () => {
+                if (preset.value === 'custom') return;
+                const selectedDays = selections.get(preset.value) || [];
+                checkboxes.forEach(input => input.checked = selectedDays.includes(input.value));
+            });
+
+            const syncPreset = () => {
+                const selectedDays = checkboxes.filter(input => input.checked).map(input => input.value);
+                preset.value = [...selections].find(([, days]) =>
+                    days.length === selectedDays.length && days.every(day => selectedDays.includes(day)))?.[0] || (selectedDays.length ? 'custom' : '');
+            };
+            checkboxes.forEach(input => input.addEventListener('change', syncPreset));
+            syncPreset();
+        })();
+    </script>
+}
+@if (Model.Key == "shuttle-timetable")
+{
+    <script>
+        (() => {
+            const type = document.getElementById('Input_ShuttleType');
+            const from = document.getElementById('shuttle-from-entity');
+            const to = document.getElementById('shuttle-to-entity');
+            const toValue = document.getElementById('shuttle-to-entity-value');
+            const entityFields = [...document.querySelectorAll('.shuttle-entity-fields')];
+            const pointFields = [...document.querySelectorAll('.shuttle-point-fields')];
+            const fromPoint = document.getElementById('shuttle-from-point');
+            const toPoint = document.getElementById('shuttle-to-point');
+            if (!type || !from || !to || !toValue || !fromPoint || !toPoint) return;
+            const mrv = [...from.options].find(x => x.textContent.trim() === 'Mahindra Research Valley (MRV)')?.value;
+            const msp = [...from.options].find(x => x.textContent.trim() === 'Mahindra SUV Proving Track (MSPT)')?.value;
+            const sync = () => {
+                const interim = type.value === 'Interim';
+                entityFields.forEach(field => {
+                    field.hidden = !interim;
+                    field.style.display = interim ? '' : 'none';
+                });
+                pointFields.forEach(field => {
+                    field.hidden = interim;
+                    field.style.display = interim ? 'none' : '';
+                });
+                from.required = interim;
+                to.required = interim;
+                fromPoint.required = !interim;
+                toPoint.required = !interim;
+                fromPoint.disabled = interim;
+                toPoint.disabled = interim;
+                to.disabled = interim;
+                if (interim && from.value === mrv) to.value = msp;
+                if (interim && from.value === msp) to.value = mrv;
+                if (interim) {
+                    fromPoint.value = '';
+                    toPoint.value = '';
+                }
+                toValue.value = to.value;
+            };
+            type?.addEventListener('change', sync);
+            from?.addEventListener('change', sync);
+            to.addEventListener('change', sync);
+            fromPoint.addEventListener('change', () => {
+                [...toPoint.options].forEach(option => {
+                    option.hidden = option.value !== '' && option.value === fromPoint.value;
+                });
+                if (toPoint.value === fromPoint.value) toPoint.value = '';
+            });
+            toPoint.addEventListener('change', () => {
+                [...fromPoint.options].forEach(option => {
+                    option.hidden = option.value !== '' && option.value === toPoint.value;
+                });
+                if (fromPoint.value === toPoint.value) fromPoint.value = '';
+            });
+            to.value = toValue.value;
+            sync();
+            fromPoint.dispatchEvent(new Event('change'));
+            toPoint.dispatchEvent(new Event('change'));
+        })();
+    </script>
+}
+    }
+
+<section class="panel records-panel">
+    <div class="panel-head">
+        <div><h3>Configured records</h3><div class="panel-caption">Approved records currently available to this workspace.</div></div>
+        <span class="badge">@Model.TotalRecords records</span>
+    </div>
+    <form method="get" class="master-toolbar">
+        <input type="hidden" name="key" value="@Model.Key" />
+        <label class="master-search"><span class="toolbar-label">Search records</span><input type="search" name="search" value="@Model.Query.Search" placeholder="Search records..." /></label>
+        <label><span class="toolbar-label">Status</span><select name="status"><option value="all" selected="@(Model.Query.Status == "all")">All statuses</option><option value="active" selected="@(Model.Query.Status == "active")">Active</option><option value="inactive" selected="@(Model.Query.Status == "inactive")">Inactive</option></select></label>
+        @if (Model.Key == "shuttle-timetable")
+        {
+            <label><span class="toolbar-label">Shuttle type</span><select name="shuttleType"><option value="all" selected="@(Model.Query.ShuttleType == "all")">All types</option><option value="Interim" selected="@(Model.Query.ShuttleType == "Interim")">Interim</option><option value="Internal" selected="@(Model.Query.ShuttleType == "Internal")">Internal</option></select></label>
+        }
+        <label><span class="toolbar-label">Sort by</span><select name="sort"><option value="name" selected="@(Model.Query.Sort == "name")">Name</option>@if (showCodeColumn && Model.Key != "boarding-points") { <option value="code" selected="@(Model.Query.Sort == "code")">@(Model.Key == "locations" ? "Entity name" : "Code")</option> }<option value="detail" selected="@(Model.Query.Sort == "detail")">@(Model.Key == "boarding-points" ? "Latitude and Longitude" : "Details")</option><option value="status" selected="@(Model.Query.Sort == "status")">Status</option></select></label>
+        <label><span class="toolbar-label">Order</span><select name="direction"><option value="asc" selected="@(Model.Query.Direction == "asc")">Ascending</option><option value="desc" selected="@(Model.Query.Direction == "desc")">Descending</option></select></label>
+        <label><span class="toolbar-label">Rows</span><select name="pageSize" onchange="this.form.submit()"><option value="10" selected="@(Model.Query.PageSize == 10)">10</option><option value="25" selected="@(Model.Query.PageSize == 25)">25</option><option value="50" selected="@(Model.Query.PageSize == 50)">50</option><option value="100" selected="@(Model.Query.PageSize == 100)">100</option></select></label>
+        <input type="hidden" name="page" value="1" />
+        <button class="button small" type="submit">Apply</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Query.Search) || Model.Query.Status != "all" || Model.Query.ShuttleType != "all")
+        {
+            <a class="button small" asp-action="Index" asp-route-key="@Model.Key">Clear</a>
+        }
+    </form>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    @if (Model.Key == "boarding-points")
+                    {
+                        <th>Route Name</th><th>Boarding Point Name</th><th>Entity Name</th><th>Latitude</th><th>Longitude</th>
+                    }
+                    else
+                    {
+                        <th>@(Model.Key == "shuttle-timetable" ? "Pickup" : Model.Key is "entities" or "locations" ? "Name" : "Name / route")</th>
+                        @if (Model.Key == "shuttle-timetable") { <th>Drop</th> }
+                        else if (showCodeColumn) { <th>@(Model.Key == "entities" ? "Code" : Model.Key == "locations" ? "Entity name" : "Code / reference")</th> }
+                        <th>Details</th>
+                        @if (Model.Key == "routes") { <th>Waitlist limit</th> }
+                    }
+                    <th>Status</th><th class="actions-column">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr><td colspan="@(Model.Key == "boarding-points" ? 7 : Model.Key == "routes" ? 6 : 5)" class="empty-state">No matching records. Adjust the filters or add a new record.</td></tr>
+                }
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        @if (Model.Key == "boarding-points")
+                        {
+                            <td>@row.RouteName</td><td><strong>@row.Name</strong></td><td>@row.EntityName</td><td>@row.Latitude</td><td>@row.Longitude</td>
+                        }
+                        else
+                        {
+                            <td><strong>@row.Name</strong></td>
+                            @if (Model.Key == "shuttle-timetable") { <td>@row.Code</td> }
+                            else if (showCodeColumn) { <td>@row.Code</td> }
+                            <td>@row.Detail</td>
+                            @if (Model.Key == "routes") { <td>@row.WaitlistLimit</td> }
+                        }
+                        <td><span class="badge @(row.IsActive ? "green" : "amber")">@(row.IsActive ? "Active" : "Inactive")</span></td><td class="actions-column">
+                        @if (!isContractEmployee)
+                        {
+                            @if (Model.Key == "users")
+                            {
+                                <a class="button small" asp-action="Index" asp-route-key="@Model.Key" asp-route-userId="@row.StringId" asp-route-search="@Model.Query.Search" asp-route-status="@Model.Query.Status" asp-route-sort="@Model.Query.Sort" asp-route-direction="@Model.Query.Direction" asp-route-page="@Model.Query.Page" asp-route-pageSize="@Model.Query.PageSize">Edit</a>
+                                if (row.IsActive)
+                                {
+                                    <form class="inline-form" asp-action="DeleteUser" asp-route-key="@Model.Key" asp-route-userId="@row.StringId" method="post"><button class="button small danger" type="submit" onclick="return confirm('Delete this record?')">Delete</button></form>
+                                }
+                            }
+                            else
+                            {
+                                <a class="button small" asp-action="Index" asp-route-key="@Model.Key" asp-route-edit="@row.Id" asp-route-search="@Model.Query.Search" asp-route-status="@Model.Query.Status" asp-route-shuttleType="@Model.Query.ShuttleType" asp-route-sort="@Model.Query.Sort" asp-route-direction="@Model.Query.Direction" asp-route-page="@Model.Query.Page" asp-route-pageSize="@Model.Query.PageSize">Edit</a>
+                                if (row.IsActive)
+                                {
+                                    <form class="inline-form" asp-action="Delete" asp-route-key="@Model.Key" asp-route-id="@row.Id" asp-route-search="@Model.Query.Search" asp-route-status="@Model.Query.Status" asp-route-shuttleType="@Model.Query.ShuttleType" asp-route-sort="@Model.Query.Sort" asp-route-direction="@Model.Query.Direction" asp-route-page="@Model.Query.Page" asp-route-pageSize="@Model.Query.PageSize" method="post"><button class="button small danger" type="submit" onclick="return confirm('Delete this record?')">Delete</button></form>
+                                }
+                            }
+                        }
+                    </td></tr>
+                }
+        </tbody>
+    </table>
+        <div class="master-pagination">
+
+            <div class="master-pagination-info">Showing @(Model.TotalRecords == 0 ? 0 : ((Model.Query.Page - 1) * Model.Query.PageSize) + 1) to @(Math.Min(Model.Query.Page * Model.Query.PageSize, Model.TotalRecords)) of @Model.TotalRecords records</div>
+
+            <div class="master-pagination-pages">
+
+                @if (Model.Query.Page > 1)
+                {
+                    <a class="page-nav" asp-action="Index" asp-route-key="@Model.Key" asp-route-search="@Model.Query.Search" asp-route-status="@Model.Query.Status" asp-route-shuttleType="@Model.Query.ShuttleType" asp-route-sort="@Model.Query.Sort" asp-route-direction="@Model.Query.Direction" asp-route-page="@(Model.Query.Page - 1)" asp-route-pageSize="@Model.Query.PageSize">
+                        ‹
+                    </a>
+                }
+                else
+                {
+                    <span class="page-nav disabled">‹</span>
+                }
+
+                <span class="page-number active">
+                    @Model.Query.Page
+                </span>
+
+                @if (Model.Query.Page < Model.TotalPages)
+                {
+                    <a class="page-nav" asp-action="Index" asp-route-key="@Model.Key" asp-route-search="@Model.Query.Search" asp-route-status="@Model.Query.Status" asp-route-shuttleType="@Model.Query.ShuttleType" asp-route-sort="@Model.Query.Sort" asp-route-direction="@Model.Query.Direction" asp-route-page="@(Model.Query.Page + 1)" asp-route-pageSize="@Model.Query.PageSize">
+                        ›
+                    </a>
+                }
+                else
+                {
+                    <span class="page-nav disabled">›</span>
+                }
+
+            </div>
+
+        </div>
+</div>
+</section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
