@@ -1,0 +1,39 @@
+@model EmployeeTransportApplication.Models.VehicleTrackingIndexViewModel
+@{
+    ViewData["Title"] = "All vehicle tracking";
+}
+<div class="page-top">
+    <div><div class="breadcrumb">Central Admin / Vehicle Tracking</div><h1>All vehicle tracking</h1><div class="page-description">Latest GPS positions and route assignments for active vehicles. Positions older than 15 minutes are marked stale.</div></div>
+    <a class="button" asp-controller="CentralAdmin" asp-action="Index">Route monitoring</a>
+</div>
+<section class="panel">
+    <div class="panel-head"><h2>Active vehicles (@Model.Vehicles.Count)</h2><a class="button small" asp-action="All">Refresh positions</a></div>
+    <div class="table-wrap" role="region" aria-label="All active vehicle positions" tabindex="0">
+        <table>
+            <thead><tr><th>Vehicle</th><th>Capacity</th><th>Entity</th><th>Route</th><th>Tracking status</th><th>Location</th><th>Speed</th><th>Last updated (UTC)</th><th>Source</th></tr></thead>
+            <tbody>
+            @if (Model.Vehicles.Count == 0)
+            {
+                <tr><td colspan="9">No active vehicles found.</td></tr>
+            }
+            @foreach (var vehicle in Model.Vehicles)
+            {
+                <tr>
+                    <td>@vehicle.VehicleNumber</td><td>@vehicle.Capacity</td><td>@(vehicle.EntityName ?? "Not assigned")</td><td>@(vehicle.RouteName ?? "Not assigned")</td>
+                    <td><span class="badge @(vehicle.TrackingStatus == "Live" ? "green" : "amber")">@vehicle.TrackingStatus</span></td>
+                    <td>
+                        @if (vehicle.Latitude.HasValue && vehicle.Longitude.HasValue)
+                        {
+                            var mapQuery = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{vehicle.Latitude.Value},{vehicle.Longitude.Value}");
+                            <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=@mapQuery">@vehicle.Latitude.Value.ToString("0.000000"), @vehicle.Longitude.Value.ToString("0.000000")</a>
+                        }
+                        else { <span>Location unavailable</span> }
+                    </td>
+                    <td>@(vehicle.SpeedKph.HasValue ? $"{vehicle.SpeedKph.Value:0.0} km/h" : "—")</td>
+                    <td>@(vehicle.RecordedOn?.ToString("dd-MMM-yyyy HH:mm:ss") ?? "Not available")</td><td>@(string.IsNullOrWhiteSpace(vehicle.Source) ? "—" : vehicle.Source)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
