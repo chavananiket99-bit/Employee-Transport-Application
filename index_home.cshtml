@@ -1,0 +1,203 @@
+@model EmployeeTransportApplication.Models.MyTransportViewModel
+
+@{
+    var isContractEmployee = User.IsInRole("Contract Employee");
+    var isEmployee = User.IsInRole("Employee");
+    ViewData["Title"] = isContractEmployee ? "Internal Shuttle Timetable" : "My transport";
+}
+
+@if (TempData["Success"] is string success)
+{
+    <p class="alert alert-success" role="status">@success</p>
+}
+
+@if (isContractEmployee)
+{
+    <div class="page-top dashboard-heading">
+        <div>
+            <div class="breadcrumb">Employee Transport / Internal Shuttle Timetable</div>
+            <h1>Internal Shuttle Timetable</h1>
+            <div class="page-description">View available internal shuttle services. Contract employees do not have employee bus transport allocation or request access.</div>
+        </div>
+    </div>
+
+    <section class="panel contract-timetable-landing">
+        <div class="panel-head"><h3>Internal Shuttle Timetable</h3></div>
+        <div class="panel-body">
+            <div class="landing-intro">
+                <span class="landing-icon" aria-hidden="true"><svg><use href="#icon-bus" /></svg></span>
+                <p class="panel-caption">View the internal shuttle departure times by day of the week.</p>
+            </div>
+            <a class="button primary" asp-controller="ShuttleTimetable" asp-action="Index" asp-route-type="Internal">
+                <svg aria-hidden="true"><use href="#icon-calendar" /></svg>
+                Open Internal Shuttle Timetable
+            </a>
+        </div>
+    </section>
+}
+else
+{
+    var allocation = Model.Allocation;
+
+    <div class="page-top dashboard-heading">
+        <div>
+            <div class="breadcrumb">Employee Transport / My transport</div>
+            <h1>My transport</h1>
+            <div class="page-description">@(isEmployee ? "Browse routes for the selected entity. Select a route tab to view its details and pickup times." : "Your approved transport allocation.")</div>
+        </div>
+        @* Quick actions (previously a separate panel) *@
+        <div class="page-actions transport-actions" aria-label="Transport actions">
+            <a class="button" asp-controller="Requests" asp-action="Status">
+                <svg aria-hidden="true"><use href="#icon-clipboard" /></svg>
+                View request status
+            </a>
+            <a class="button" asp-controller="Requests" asp-action="New" asp-route-requestType="Opt Out">
+                <svg aria-hidden="true"><use href="#icon-exit" /></svg>
+                Request opt-out
+            </a>
+            <a class="button primary" asp-controller="Requests" asp-action="New">
+                <svg aria-hidden="true"><use href="#@(allocation is null ? "icon-plus" : "icon-swap")" /></svg>
+                @(allocation is null ? "Request new allocation" : "Request transport change")
+            </a>
+        </div>
+    </div>
+
+    @if (isEmployee)
+    {
+        <section class="dashboard-metrics dashboard-metrics-summary employee-dashboard-metrics" aria-label="Transport summary">
+            <article class="dashboard-metric metric-route">
+                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-route" /></svg></span>
+                <span class="metric-label">Active route</span>
+                <strong>@(Model.RouteName ?? "Not assigned")</strong>
+                @if (allocation is not null)
+                {
+                    <small class="assigned-route-entity">@(allocation.Route?.Location?.Entity?.Name ?? "Entity not available")</small>
+                }
+            </article>
+            <article class="dashboard-metric metric-stop">
+                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-location" /></svg></span>
+                <span class="metric-label">Boarding point</span>
+                <strong>@(Model.BoardingPointName ?? "Not assigned")</strong>
+            </article>
+            <article class="dashboard-metric metric-cycle">
+                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-clock" /></svg></span>
+                <span class="metric-label">Pickup time</span>
+                <strong>@(Model.PickupTime?.ToString("HH:mm") ?? "Not available")</strong>
+            </article>
+            <article class="dashboard-metric metric-recovery">
+                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-wallet" /></svg></span>
+                <span class="metric-label">Monthly recovery</span>
+                <strong>@(allocation is null ? "Not available" : $"INR {allocation.RecoveryAmount:N0}")</strong>
+            </article>
+        </section>
+    }
+
+    <section class="panel active-route-section" aria-label="Active route details">
+        <div class="panel-head">
+            <div>
+                <h3>Active route details</h3>
+                <p class="panel-caption">Your current transport allocation</p>
+            </div>
+            <span class="badge @(allocation is null ? "" : "green")">@(allocation is null ? "Not assigned" : "Active")</span>
+        </div>
+        <div class="panel-body">
+            <dl class="info-grid">
+                <div><dt>Route</dt><dd>@(Model.RouteName ?? "No route assigned")</dd></div>
+                <div><dt>Pickup time</dt><dd>@(Model.PickupTime?.ToString("HH:mm") ?? "Not available")</dd></div>
+                <div><dt>Entity</dt><dd>@(allocation?.Route?.Location?.Entity?.Name ?? "Not available")</dd></div>
+                <div><dt>Operating days</dt><dd>@(string.IsNullOrWhiteSpace(allocation?.Route?.FrequencyDays) ? "Not set" : allocation.Route.FrequencyDays.Replace(",", ", "))</dd></div>
+                <div><dt>Allocation start</dt><dd>@(allocation?.EffectiveFrom.ToString("dd MMM yyyy") ?? "Not available")</dd></div>
+            </dl>
+        </div>
+        <div class="panel-foot">
+            <span class="route-owner"><svg aria-hidden="true"><use href="#icon-user" /></svg>@(Model.UserName ?? "Employee") · @(Model.RouteName ?? "No route assigned")</span>
+            <a class="button small dashboard-outline-button" asp-controller="Home" asp-action="AssignedRoute">
+                View all stops and route group
+                <svg aria-hidden="true"><use href="#icon-chevron-right" /></svg>
+            </a>
+        </div>
+    </section>
+
+    @if (isEmployee)
+    {
+        <details class="panel available-routes-disclosure">
+            <summary class="panel-head">
+                <div>
+                    <h3>Available routes</h3>
+                    <p class="panel-caption">Routes, pickup times and live vehicle status for the selected entity</p>
+                </div>
+                <span class="badge">@Model.Routes.Count @(Model.Routes.Count == 1 ? "route" : "routes")</span>
+            </summary>
+            <div class="panel-body dashboard-route-list" data-route-tabs>
+                @if (Model.Routes.Count == 0)
+                {
+                    <p class="message-info" role="status">No active routes are configured for the selected entity. Check the entity selection or contact Transport Administration to verify route-to-location mappings.</p>
+                }
+                else
+                {
+                    <div class="dashboard-route-tabs" role="tablist" aria-label="Available routes" hidden data-route-tab-list>
+                        @for (var index = 0; index < Model.Routes.Count; index++)
+                        {
+                            var route = Model.Routes[index];
+                            <button type="button" class="dashboard-route-tab" id="route-tab-@route.Id" role="tab"
+                                    aria-controls="route-panel-@route.Id" aria-selected="false" aria-expanded="false"
+                                    tabindex="@(index == 0 ? 0 : -1)" data-route-tab>
+                                @route.Name
+                            </button>
+                        }
+                    </div>
+                    <p data-route-tab-hint>Select a route to expand its details.</p>
+                }
+                @foreach (var route in Model.Routes)
+                {
+                    <section class="dashboard-route-panel" id="route-panel-@route.Id" role="tabpanel"
+                             aria-labelledby="route-tab-@route.Id" tabindex="0" data-route-panel
+                             data-route-gps-url="@Url.Action("RouteGps", "Home", new { routeId = route.Id })">
+                        <div class="dashboard-route-heading">
+                            <h4>@route.Name</h4>
+                            <a class="button dashboard-route-request" asp-controller="Requests" asp-action="New" asp-route-routeId="@route.Id" asp-route-fromRoute="true">Request this route</a>
+                        </div>
+                        <div class="route-stat-grid">
+                            <div class="route-stat"><span>Start / end time</span><strong>@(route.StartTime?.ToString("HH:mm") ?? "Not available") / @(route.EndTime?.ToString("HH:mm") ?? "Not available")</strong></div>
+                            <div class="route-stat"><span>Operating days</span><strong>@(string.IsNullOrWhiteSpace(route.FrequencyDays) ? "Not set" : route.FrequencyDays.Replace(",", ", "))</strong></div>
+                            <div class="route-stat"><span>Distance</span><strong>@(route.TotalDistanceKm ?? "Not available")</strong></div>
+                            <div class="route-stat"><span>Capacity</span><strong>@route.MaxCapacity</strong></div>
+                            <div class="route-stat"><span>Recovery amount</span><strong>@(route.RecoveryAmount ?? "Not available")</strong></div>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(route.Description))
+                        {
+                            <p class="route-description">@route.Description</p>
+                        }
+                        @if (route.Stops.Count == 0)
+                        {
+                            <p class="message-info">No active boarding points are configured.</p>
+                        }
+                        else
+                        {
+                            <div class="dashboard-route-map" role="region" aria-label="Boarding points and pickup times for @route.Name" tabindex="0" data-route-map>
+                                <ol class="dashboard-route-map-stops">
+                                    @for (var index = 0; index < route.Stops.Count; index++)
+                                    {
+                                        var stop = route.Stops[index];
+                                        <li class="dashboard-route-map-stop @(index == route.Stops.Count - 1 ? "dashboard-route-map-stop-last" : "")" data-latitude="@stop.Latitude" data-longitude="@stop.Longitude">
+                                            <span class="dashboard-route-map-marker" aria-hidden="true">@(index + 1)</span>
+                                            <span class="dashboard-route-map-name">@stop.StopName</span>
+                                            <span class="dashboard-route-map-time">@(stop.PickupTime?.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) ?? "Time not available")</span>
+                                        </li>
+                                    }
+                                    <li class="dashboard-route-map-vehicle-anchor" role="presentation">
+                                        <span class="dashboard-route-vehicle" data-route-vehicle hidden aria-hidden="true">
+                                            <span class="dashboard-route-vehicle-icon">BUS</span>
+                                            <span class="dashboard-route-vehicle-label" data-route-vehicle-label></span>
+                                        </span>
+                                    </li>
+                                </ol>
+                                <p class="dashboard-route-gps-status" data-route-gps-status aria-live="polite">Checking for a live vehicle location.</p>
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
+        </details>
+    }
+}
