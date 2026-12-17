@@ -62,63 +62,53 @@ else
         </div>
     </div>
 
-    @if (isEmployee)
-    {
-        <section class="dashboard-metrics dashboard-metrics-summary employee-dashboard-metrics" aria-label="Transport summary">
-            <article class="dashboard-metric metric-route">
-                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-route" /></svg></span>
-                <span class="metric-label">Active route</span>
-                <strong>@(Model.RouteName ?? "Not assigned")</strong>
-                @if (allocation is not null)
-                {
-                    <small class="assigned-route-entity">@(allocation.Route?.Location?.Entity?.Name ?? "Entity not available")</small>
-                }
-            </article>
-            <article class="dashboard-metric metric-stop">
-                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-location" /></svg></span>
-                <span class="metric-label">Boarding point</span>
-                <strong>@(Model.BoardingPointName ?? "Not assigned")</strong>
-            </article>
-            <article class="dashboard-metric metric-cycle">
-                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-clock" /></svg></span>
-                <span class="metric-label">Pickup time</span>
-                <strong>@(Model.PickupTime?.ToString("HH:mm") ?? "Not available")</strong>
-            </article>
-            <article class="dashboard-metric metric-recovery">
-                <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-wallet" /></svg></span>
-                <span class="metric-label">Monthly recovery</span>
-                <strong>@(allocation is null ? "Not available" : $"INR {allocation.RecoveryAmount:N0}")</strong>
-            </article>
-        </section>
-    }
+    @* Summary cards: shown to every non-contract user because they now carry the details from the removed "Active route details" panel. *@
+    <section class="dashboard-metrics dashboard-metrics-summary employee-dashboard-metrics transport-summary-cards" aria-label="Transport summary">
+        <article class="dashboard-metric metric-route">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-route" /></svg></span>
+            <span class="metric-label">Active route</span>
+            <strong>@(Model.RouteName ?? "Not assigned")</strong>
+            @if (allocation is not null)
+            {
+                <small class="assigned-route-entity">@(allocation.Route?.Location?.Entity?.Name ?? "Entity not available")</small>
+            }
+        </article>
+        <article class="dashboard-metric metric-stop">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-location" /></svg></span>
+            <span class="metric-label">Boarding point</span>
+            <strong>@(Model.BoardingPointName ?? "Not assigned")</strong>
+        </article>
+        <article class="dashboard-metric metric-cycle">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-clock" /></svg></span>
+            <span class="metric-label">Pickup time</span>
+            <strong>@(Model.PickupTime?.ToString("HH:mm") ?? "Not available")</strong>
+            <small class="metric-meta"><span>Operating days</span>@(string.IsNullOrWhiteSpace(allocation?.Route?.FrequencyDays) ? "Not set" : allocation.Route.FrequencyDays.Replace(",", ", "))</small>
+        </article>
+        <article class="dashboard-metric metric-recovery">
+            <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-wallet" /></svg></span>
+            <span class="metric-label">Monthly recovery</span>
+            <strong>@(allocation is null ? "Not available" : $"INR {allocation.RecoveryAmount:N0}")</strong>
+            <small class="metric-meta"><span>Allocation start</span>@(allocation?.EffectiveFrom.ToString("dd MMM yyyy") ?? "Not available")</small>
+        </article>
+    </section>
+
+    <section class="panel transport-owner-bar" aria-label="Your transport allocation">
+        <div class="transport-owner">
+            <span class="transport-owner-avatar" aria-hidden="true"><svg><use href="#icon-user" /></svg></span>
+            <div class="transport-owner-text">
+                <strong>@(Model.UserName ?? "Employee")</strong>
+                <span>@(Model.RouteName ?? "No route assigned")</span>
+            </div>
+            <span class="badge @(allocation is null ? "" : "green")">@(allocation is null ? "Not assigned" : "Active")</span>
+        </div>
+        <a class="button primary transport-stops-button" asp-controller="Home" asp-action="AssignedRoute">
+            <svg aria-hidden="true"><use href="#icon-route" /></svg>
+            View all stops and route group
+            <svg aria-hidden="true"><use href="#icon-chevron-right" /></svg>
+        </a>
+    </section>
 
     <div class="transport-overview-grid">
-        <section class="panel active-route-section" aria-label="Active route details">
-            <div class="panel-head">
-                <div>
-                    <h3>Active route details</h3>
-                    <p class="panel-caption">Your current transport allocation</p>
-                </div>
-                <span class="badge @(allocation is null ? "" : "green")">@(allocation is null ? "Not assigned" : "Active")</span>
-            </div>
-            <div class="panel-body">
-                <dl class="info-grid">
-                    <div><dt>Route</dt><dd>@(Model.RouteName ?? "No route assigned")</dd></div>
-                    <div><dt>Pickup time</dt><dd>@(Model.PickupTime?.ToString("HH:mm") ?? "Not available")</dd></div>
-                    <div><dt>Entity</dt><dd>@(allocation?.Route?.Location?.Entity?.Name ?? "Not available")</dd></div>
-                    <div><dt>Operating days</dt><dd>@(string.IsNullOrWhiteSpace(allocation?.Route?.FrequencyDays) ? "Not set" : allocation.Route.FrequencyDays.Replace(",", ", "))</dd></div>
-                    <div><dt>Allocation start</dt><dd>@(allocation?.EffectiveFrom.ToString("dd MMM yyyy") ?? "Not available")</dd></div>
-                </dl>
-            </div>
-            <div class="panel-foot">
-                <span class="route-owner"><svg aria-hidden="true"><use href="#icon-user" /></svg>@(Model.UserName ?? "Employee") · @(Model.RouteName ?? "No route assigned")</span>
-                <a class="button small dashboard-outline-button" asp-controller="Home" asp-action="AssignedRoute">
-                    View all stops and route group
-                    <svg aria-hidden="true"><use href="#icon-chevron-right" /></svg>
-                </a>
-            </div>
-        </section>
-
         @if (isEmployee)
         {
             <details class="panel available-routes-disclosure" open>
