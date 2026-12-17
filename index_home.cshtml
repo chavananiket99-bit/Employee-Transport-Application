@@ -92,112 +92,114 @@ else
         </section>
     }
 
-    <section class="panel active-route-section" aria-label="Active route details">
-        <div class="panel-head">
-            <div>
-                <h3>Active route details</h3>
-                <p class="panel-caption">Your current transport allocation</p>
-            </div>
-            <span class="badge @(allocation is null ? "" : "green")">@(allocation is null ? "Not assigned" : "Active")</span>
-        </div>
-        <div class="panel-body">
-            <dl class="info-grid">
-                <div><dt>Route</dt><dd>@(Model.RouteName ?? "No route assigned")</dd></div>
-                <div><dt>Pickup time</dt><dd>@(Model.PickupTime?.ToString("HH:mm") ?? "Not available")</dd></div>
-                <div><dt>Entity</dt><dd>@(allocation?.Route?.Location?.Entity?.Name ?? "Not available")</dd></div>
-                <div><dt>Operating days</dt><dd>@(string.IsNullOrWhiteSpace(allocation?.Route?.FrequencyDays) ? "Not set" : allocation.Route.FrequencyDays.Replace(",", ", "))</dd></div>
-                <div><dt>Allocation start</dt><dd>@(allocation?.EffectiveFrom.ToString("dd MMM yyyy") ?? "Not available")</dd></div>
-            </dl>
-        </div>
-        <div class="panel-foot">
-            <span class="route-owner"><svg aria-hidden="true"><use href="#icon-user" /></svg>@(Model.UserName ?? "Employee") · @(Model.RouteName ?? "No route assigned")</span>
-            <a class="button small dashboard-outline-button" asp-controller="Home" asp-action="AssignedRoute">
-                View all stops and route group
-                <svg aria-hidden="true"><use href="#icon-chevron-right" /></svg>
-            </a>
-        </div>
-    </section>
-
-    @if (isEmployee)
-    {
-        <details class="panel available-routes-disclosure">
-            <summary class="panel-head">
+    <div class="transport-overview-grid">
+        <section class="panel active-route-section" aria-label="Active route details">
+            <div class="panel-head">
                 <div>
-                    <h3>Available routes</h3>
-                    <p class="panel-caption">Routes, pickup times and live vehicle status for the selected entity</p>
+                    <h3>Active route details</h3>
+                    <p class="panel-caption">Your current transport allocation</p>
                 </div>
-                <span class="badge">@Model.Routes.Count @(Model.Routes.Count == 1 ? "route" : "routes")</span>
-            </summary>
-            <div class="panel-body dashboard-route-list" data-route-tabs>
-                @if (Model.Routes.Count == 0)
-                {
-                    <p class="message-info" role="status">No active routes are configured for the selected entity. Check the entity selection or contact Transport Administration to verify route-to-location mappings.</p>
-                }
-                else
-                {
-                    <div class="dashboard-route-tabs" role="tablist" aria-label="Available routes" hidden data-route-tab-list>
-                        @for (var index = 0; index < Model.Routes.Count; index++)
-                        {
-                            var route = Model.Routes[index];
-                            <button type="button" class="dashboard-route-tab" id="route-tab-@route.Id" role="tab"
-                                    aria-controls="route-panel-@route.Id" aria-selected="false" aria-expanded="false"
-                                    tabindex="@(index == 0 ? 0 : -1)" data-route-tab>
-                                @route.Name
-                            </button>
-                        }
-                    </div>
-                    <p data-route-tab-hint>Select a route to expand its details.</p>
-                }
-                @foreach (var route in Model.Routes)
-                {
-                    <section class="dashboard-route-panel" id="route-panel-@route.Id" role="tabpanel"
-                             aria-labelledby="route-tab-@route.Id" tabindex="0" data-route-panel
-                             data-route-gps-url="@Url.Action("RouteGps", "Home", new { routeId = route.Id })">
-                        <div class="dashboard-route-heading">
-                            <h4>@route.Name</h4>
-                            <a class="button dashboard-route-request" asp-controller="Requests" asp-action="New" asp-route-routeId="@route.Id" asp-route-fromRoute="true">Request this route</a>
-                        </div>
-                        <div class="route-stat-grid">
-                            <div class="route-stat"><span>Start / end time</span><strong>@(route.StartTime?.ToString("HH:mm") ?? "Not available") / @(route.EndTime?.ToString("HH:mm") ?? "Not available")</strong></div>
-                            <div class="route-stat"><span>Operating days</span><strong>@(string.IsNullOrWhiteSpace(route.FrequencyDays) ? "Not set" : route.FrequencyDays.Replace(",", ", "))</strong></div>
-                            <div class="route-stat"><span>Distance</span><strong>@(route.TotalDistanceKm ?? "Not available")</strong></div>
-                            <div class="route-stat"><span>Capacity</span><strong>@route.MaxCapacity</strong></div>
-                            <div class="route-stat"><span>Recovery amount</span><strong>@(route.RecoveryAmount ?? "Not available")</strong></div>
-                        </div>
-                        @if (!string.IsNullOrWhiteSpace(route.Description))
-                        {
-                            <p class="route-description">@route.Description</p>
-                        }
-                        @if (route.Stops.Count == 0)
-                        {
-                            <p class="message-info">No active boarding points are configured.</p>
-                        }
-                        else
-                        {
-                            <div class="dashboard-route-map" role="region" aria-label="Boarding points and pickup times for @route.Name" tabindex="0" data-route-map>
-                                <ol class="dashboard-route-map-stops">
-                                    @for (var index = 0; index < route.Stops.Count; index++)
-                                    {
-                                        var stop = route.Stops[index];
-                                        <li class="dashboard-route-map-stop @(index == route.Stops.Count - 1 ? "dashboard-route-map-stop-last" : "")" data-latitude="@stop.Latitude" data-longitude="@stop.Longitude">
-                                            <span class="dashboard-route-map-marker" aria-hidden="true">@(index + 1)</span>
-                                            <span class="dashboard-route-map-name">@stop.StopName</span>
-                                            <span class="dashboard-route-map-time">@(stop.PickupTime?.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) ?? "Time not available")</span>
-                                        </li>
-                                    }
-                                    <li class="dashboard-route-map-vehicle-anchor" role="presentation">
-                                        <span class="dashboard-route-vehicle" data-route-vehicle hidden aria-hidden="true">
-                                            <span class="dashboard-route-vehicle-icon">BUS</span>
-                                            <span class="dashboard-route-vehicle-label" data-route-vehicle-label></span>
-                                        </span>
-                                    </li>
-                                </ol>
-                                <p class="dashboard-route-gps-status" data-route-gps-status aria-live="polite">Checking for a live vehicle location.</p>
-                            </div>
-                        }
-                    </section>
-                }
+                <span class="badge @(allocation is null ? "" : "green")">@(allocation is null ? "Not assigned" : "Active")</span>
             </div>
-        </details>
-    }
+            <div class="panel-body">
+                <dl class="info-grid">
+                    <div><dt>Route</dt><dd>@(Model.RouteName ?? "No route assigned")</dd></div>
+                    <div><dt>Pickup time</dt><dd>@(Model.PickupTime?.ToString("HH:mm") ?? "Not available")</dd></div>
+                    <div><dt>Entity</dt><dd>@(allocation?.Route?.Location?.Entity?.Name ?? "Not available")</dd></div>
+                    <div><dt>Operating days</dt><dd>@(string.IsNullOrWhiteSpace(allocation?.Route?.FrequencyDays) ? "Not set" : allocation.Route.FrequencyDays.Replace(",", ", "))</dd></div>
+                    <div><dt>Allocation start</dt><dd>@(allocation?.EffectiveFrom.ToString("dd MMM yyyy") ?? "Not available")</dd></div>
+                </dl>
+            </div>
+            <div class="panel-foot">
+                <span class="route-owner"><svg aria-hidden="true"><use href="#icon-user" /></svg>@(Model.UserName ?? "Employee") · @(Model.RouteName ?? "No route assigned")</span>
+                <a class="button small dashboard-outline-button" asp-controller="Home" asp-action="AssignedRoute">
+                    View all stops and route group
+                    <svg aria-hidden="true"><use href="#icon-chevron-right" /></svg>
+                </a>
+            </div>
+        </section>
+
+        @if (isEmployee)
+        {
+            <details class="panel available-routes-disclosure" open>
+                <summary class="panel-head">
+                    <div>
+                        <h3>Available routes</h3>
+                        <p class="panel-caption">Routes, pickup times and live vehicle status for the selected entity</p>
+                    </div>
+                    <span class="badge">@Model.Routes.Count @(Model.Routes.Count == 1 ? "route" : "routes")</span>
+                </summary>
+                <div class="panel-body dashboard-route-list" data-route-tabs>
+                    @if (Model.Routes.Count == 0)
+                    {
+                        <p class="message-info" role="status">No active routes are configured for the selected entity. Check the entity selection or contact Transport Administration to verify route-to-location mappings.</p>
+                    }
+                    else
+                    {
+                        <div class="dashboard-route-tabs" role="tablist" aria-label="Available routes" hidden data-route-tab-list>
+                            @for (var index = 0; index < Model.Routes.Count; index++)
+                            {
+                                var route = Model.Routes[index];
+                                <button type="button" class="dashboard-route-tab" id="route-tab-@route.Id" role="tab"
+                                        aria-controls="route-panel-@route.Id" aria-selected="false" aria-expanded="false"
+                                        tabindex="@(index == 0 ? 0 : -1)" data-route-tab>
+                                    @route.Name
+                                </button>
+                            }
+                        </div>
+                        <p data-route-tab-hint>Select a route to expand its details.</p>
+                    }
+                    @foreach (var route in Model.Routes)
+                    {
+                        <section class="dashboard-route-panel" id="route-panel-@route.Id" role="tabpanel"
+                                 aria-labelledby="route-tab-@route.Id" tabindex="0" data-route-panel
+                                 data-route-gps-url="@Url.Action("RouteGps", "Home", new { routeId = route.Id })">
+                            <div class="dashboard-route-heading">
+                                <h4>@route.Name</h4>
+                                <a class="button dashboard-route-request" asp-controller="Requests" asp-action="New" asp-route-routeId="@route.Id" asp-route-fromRoute="true">Request this route</a>
+                            </div>
+                            <div class="route-stat-grid">
+                                <div class="route-stat"><span>Start / end time</span><strong>@(route.StartTime?.ToString("HH:mm") ?? "Not available") / @(route.EndTime?.ToString("HH:mm") ?? "Not available")</strong></div>
+                                <div class="route-stat"><span>Operating days</span><strong>@(string.IsNullOrWhiteSpace(route.FrequencyDays) ? "Not set" : route.FrequencyDays.Replace(",", ", "))</strong></div>
+                                <div class="route-stat"><span>Distance</span><strong>@(route.TotalDistanceKm ?? "Not available")</strong></div>
+                                <div class="route-stat"><span>Capacity</span><strong>@route.MaxCapacity</strong></div>
+                                <div class="route-stat"><span>Recovery amount</span><strong>@(route.RecoveryAmount ?? "Not available")</strong></div>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(route.Description))
+                            {
+                                <p class="route-description">@route.Description</p>
+                            }
+                            @if (route.Stops.Count == 0)
+                            {
+                                <p class="message-info">No active boarding points are configured.</p>
+                            }
+                            else
+                            {
+                                <div class="dashboard-route-map" role="region" aria-label="Boarding points and pickup times for @route.Name" tabindex="0" data-route-map>
+                                    <ol class="dashboard-route-map-stops">
+                                        @for (var index = 0; index < route.Stops.Count; index++)
+                                        {
+                                            var stop = route.Stops[index];
+                                            <li class="dashboard-route-map-stop @(index == route.Stops.Count - 1 ? "dashboard-route-map-stop-last" : "")" data-latitude="@stop.Latitude" data-longitude="@stop.Longitude">
+                                                <span class="dashboard-route-map-marker" aria-hidden="true">@(index + 1)</span>
+                                                <span class="dashboard-route-map-name">@stop.StopName</span>
+                                                <span class="dashboard-route-map-time">@(stop.PickupTime?.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) ?? "Time not available")</span>
+                                            </li>
+                                        }
+                                        <li class="dashboard-route-map-vehicle-anchor" role="presentation">
+                                            <span class="dashboard-route-vehicle" data-route-vehicle hidden aria-hidden="true">
+                                                <span class="dashboard-route-vehicle-icon">BUS</span>
+                                                <span class="dashboard-route-vehicle-label" data-route-vehicle-label></span>
+                                            </span>
+                                        </li>
+                                    </ol>
+                                    <p class="dashboard-route-gps-status" data-route-gps-status aria-live="polite">Checking for a live vehicle location.</p>
+                                </div>
+                            }
+                        </section>
+                    }
+                </div>
+            </details>
+        }
+    </div>
 }
