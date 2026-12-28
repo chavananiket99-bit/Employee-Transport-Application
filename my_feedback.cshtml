@@ -1,30 +1,167 @@
 @model IReadOnlyList<EmployeeTransportApplication.Models.TransportCase>
 @{
     ViewData["Title"] = "My feedback";
+
+    static string StatusGroup(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "resolved" => "resolved",
+        "closed" or "rejected" => "closed",
+        _ => "open"
+    };
+
+    static string StatusTone(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "resolved" => "approved",
+        "closed" => "cancelled",
+        "rejected" => "rejected",
+        "in progress" or "inprogress" or "assigned" or "escalated" => "waitlisted",
+        _ => "pending"
+    };
+
+    static string PriorityTone(string? priority)
+    {
+        var value = (priority ?? string.Empty).ToLowerInvariant();
+        return value.Contains("critical") || value.Contains("urgent") || value.Contains("high") ? "high"
+            : value.Contains("medium") || value.Contains("normal") ? "medium"
+            : "low";
+    }
+
+    var groupCounts = Model.GroupBy(ticket => StatusGroup(ticket.Status)).ToDictionary(group => group.Key, group => group.Count());
+    var filters = new[]
+    {
+        (Key: "all", Label: "All", Count: Model.Count),
+        (Key: "open", Label: "Open", Count: groupCounts.GetValueOrDefault("open")),
+        (Key: "resolved", Label: "Resolved", Count: groupCounts.GetValueOrDefault("resolved")),
+        (Key: "closed", Label: "Closed", Count: groupCounts.GetValueOrDefault("closed"))
+    };
 }
 <section class="page-heading">
-    <div><p class="eyebrow">Feedback &amp; grievances</p><h1>My feedback</h1><p>Track progress and read updates for your transport tickets.</p></div>
-    <a class="button primary" asp-action="RaiseFeedback">Raise feedback</a>
+    <div>
+        <p class="eyebrow">Feedback &amp; grievances</p>
+        <h1>My feedback</h1>
+        <p>Track progress and read updates for your transport tickets.</p>
+    </div>
+    <div class="page-actions">
+        <a class="button primary" asp-action="RaiseFeedback">
+            <svg aria-hidden="true"><use href="#icon-plus" /></svg>
+            Raise feedback
+        </a>
+    </div>
 </section>
-@if (TempData["FeedbackMessage"] is string message) { <p class="success" role="status">@message</p> }
-<section class="summary-grid" aria-label="Feedback ticket summary">
-    <article class="summary-card"><span>Open tickets</span><strong>@ViewBag.OpenCount</strong></article>
-    <article class="summary-card"><span>Resolved tickets</span><strong>@ViewBag.ResolvedCount</strong></article>
-    <article class="summary-card"><span>Closed tickets</span><strong>@ViewBag.ClosedCount</strong></article>
+@if (TempData["FeedbackMessage"] is string message)
+{
+    <p class="success" role="status">@message</p>
+}
+
+<section class="dashboard-metrics employee-dashboard-metrics metrics-3" aria-label="Feedback ticket summary">
+    <article class="dashboard-metric metric-amber">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-clock" /></svg></span>
+        <span class="metric-label">Open tickets</span>
+        <strong>@ViewBag.OpenCount</strong>
+        <small>Awaiting action or in progress</small>
+    </article>
+    <article class="dashboard-metric metric-recovery">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-status" /></svg></span>
+        <span class="metric-label">Resolved tickets</span>
+        <strong>@ViewBag.ResolvedCount</strong>
+        <small>Resolution shared with you</small>
+    </article>
+    <article class="dashboard-metric metric-gray">
+        <span class="metric-icon"><svg aria-hidden="true"><use href="#icon-archive" /></svg></span>
+        <span class="metric-label">Closed tickets</span>
+        <strong>@ViewBag.ClosedCount</strong>
+        <small>No further action needed</small>
+    </article>
 </section>
-<section class="panel">
-    <div class="panel-heading"><h2>Tickets</h2></div>
+
+<section class="panel feedback-tickets">
+    <div class="panel-head">
+        <div>
+            <h3>Tickets</h3>
+            <p class="panel-caption">@Model.Count @(Model.Count == 1 ? "ticket" : "tickets") raised by you</p>
+        </div>
+        @if (Model.Count > 0)
+        {
+            <div class="status-filters" role="group" aria-label="Filter tickets by status" data-status-filters>
+                @foreach (var filter in filters.Where(f => f.Key == "all" || f.Count > 0))
+                {
+                    <button type="button" class="status-filter @(filter.Key == "all" ? "is-active" : "")" data-status-filter="@filter.Key" aria-pressed="@(filter.Key == "all" ? "true" : "false")">
+                        @filter.Label <span>@filter.Count</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
     @if (Model.Count == 0)
     {
-        <p>You have not submitted any feedback yet.</p>
+        <div class="status-empty">
+            <span class="status-empty-icon" aria-hidden="true"><svg><use href="#icon-note" /></svg></span>
+            <strong>No feedback yet</strong>
+            <p>You have not submitted any feedback yet.</p>
+        </div>
     }
     else
     {
-        <div class="table-scroll"><table><thead><tr><th>Ticket</th><th>Subject</th><th>Type / Category</th><th>Priority</th><th>Status</th><th>Submitted</th><th></th></tr></thead><tbody>
-        @foreach (var ticket in Model)
-        {
-            <tr><td>@(ticket.TicketNumber ?? $"#{ticket.TransportCaseId}")</td><td>@ticket.Subject</td><td>@ticket.CaseType / @ticket.Category</td><td>@ticket.Priority</td><td>@ticket.Status</td><td>@ticket.CreatedOn.ToLocalTime().ToString("dd MMM yyyy")</td><td><a asp-action="FeedbackDetails" asp-route-id="@ticket.TransportCaseId">View details</a></td></tr>
-        }
-        </tbody></table></div>
+        <div class="table-wrap status-table-wrap">
+            <table class="status-table feedback-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Ticket</th>
+                        <th scope="col">Subject</th>
+                        <th scope="col">Priority</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Submitted</th>
+                        <th scope="col" class="actions-column"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ticket in Model)
+                    {
+                        var ticketLabel = ticket.TicketNumber ?? $"#{ticket.TransportCaseId}";
+                        <tr data-status-row="@StatusGroup(ticket.Status)">
+                            <td data-label="Ticket"><strong class="cell-primary cell-nowrap">@ticketLabel</strong></td>
+                            <td data-label="Subject" class="subject-cell">
+                                <span class="cell-primary cell-clamp" title="@ticket.Subject">@ticket.Subject</span>
+                                <span class="cell-secondary">@ticket.CaseType · @ticket.Category</span>
+                            </td>
+                            <td data-label="Priority"><span class="priority-pill priority-@PriorityTone(ticket.Priority)">@ticket.Priority</span></td>
+                            <td data-label="Status"><span class="request-status status-pill status-@StatusTone(ticket.Status)">@ticket.Status</span></td>
+                            <td data-label="Submitted"><span class="cell-nowrap">@ticket.CreatedOn.ToLocalTime().ToString("dd MMM yyyy")</span></td>
+                            <td data-label="Actions" class="actions-column">
+                                <a class="icon-button" asp-action="FeedbackDetails" asp-route-id="@ticket.TransportCaseId"
+                                   aria-label="View details for ticket @ticketLabel" data-tooltip="View details">
+                                    <svg aria-hidden="true"><use href="#icon-eye" /></svg>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                    <tr class="status-filter-empty" hidden data-status-filter-empty>
+                        <td colspan="6">No tickets match this filter.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     }
 </section>
+
+@section Scripts {
+    <script>
+        // Client-side status filter (no server round trip).
+        (() => {
+            const group = document.querySelector('[data-status-filters]');
+            if (!group) return;
+            const buttons = [...group.querySelectorAll('[data-status-filter]')];
+            const rows = [...document.querySelectorAll('[data-status-row]')];
+            const empty = document.querySelector('[data-status-filter-empty]');
+            group.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-status-filter]');
+                if (!button) return;
+                const key = button.dataset.statusFilter;
+                buttons.forEach((b) => { const on = b === button; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
+                let visible = 0;
+                rows.forEach((row) => { const show = key === 'all' || row.dataset.statusRow === key; row.hidden = !show; if (show) visible++; });
+                if (empty) empty.hidden = visible > 0;
+            });
+        })();
+    </script>
+}
