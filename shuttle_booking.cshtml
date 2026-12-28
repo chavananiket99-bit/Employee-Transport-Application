@@ -1,0 +1,440 @@
+@model EmployeeTransportApplication.Models.ShuttleBookingIndexViewModel
+@{
+    ViewData["Title"] = "Shuttle booking";
+    var error = TempData["Error"] as string;
+
+    // Presentation only: groups booking statuses for the coloured pill and filter chips.
+    static string StatusKey(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "approved" or "confirmed" => "approved",
+        "waitlisted" => "waitlisted",
+        "pending" => "pending",
+        "rejected" => "rejected",
+        "cancelled" or "canceled" => "cancelled",
+        _ => "other"
+    };
+    static string FilterGroup(string key) => key is "pending" or "approved" or "waitlisted" ? key : "closed";
+
+    var bookingCounts = Model.MyBookings.GroupBy(x => FilterGroup(StatusKey(x.Status))).ToDictionary(g => g.Key, g => g.Count());
+    var bookingFilters = new[]
+    {
+        (Key: "all", Label: "All", Count: Model.MyBookings.Count),
+        (Key: "approved", Label: "Confirmed", Count: bookingCounts.GetValueOrDefault("approved")),
+        (Key: "pending", Label: "Pending", Count: bookingCounts.GetValueOrDefault("pending")),
+        (Key: "waitlisted", Label: "Wait-listed", Count: bookingCounts.GetValueOrDefault("waitlisted")),
+        (Key: "closed", Label: "Closed", Count: bookingCounts.GetValueOrDefault("closed"))
+    };
+}
+
+<div class="page-top shuttle-page-top">
+    <div>
+        <div class="breadcrumb">Employee Transport / Shuttle Booking</div>
+        <h1>Shuttle booking</h1>
+        <p class="page-description">View your Interim shuttle bookings or book a new trip.</p>
+    </div>
+    @if (Model.CanBookInterim)
+    {
+        <div class="page-actions">
+            <button type="button" class="button primary" id="open-shuttle-booking" aria-haspopup="dialog" aria-controls="shuttle-booking-dialog">
+                <svg aria-hidden="true"><use href="#icon-plus" /></svg>
+                Book shuttle
+            </button>
+        </div>
+    }
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="status">@success</div>
+}
+@if (!Model.OpenBooking && error is not null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (Model.CanBookInterim)
+{
+    <dialog class="panel shuttle-booking-dialog" id="shuttle-booking-dialog" aria-labelledby="shuttle-booking-title" data-reopen="@(Model.OpenBooking ? "true" : "false")">
+        <div class="panel-head">
+            <div class="dialog-title">
+                <span class="dialog-title-icon" aria-hidden="true"><svg><use href="#icon-bus" /></svg></span>
+                <div>
+                    <div class="shuttle-booking-title-row">
+                        <h2 id="shuttle-booking-title">Book an Interim shuttle</h2>
+                        <button type="button" class="shuttle-booking-info" aria-label="Booking information" aria-describedby="shuttle-booking-info-text" aria-expanded="false"><svg aria-hidden="true"><use href="#icon-info" /></svg></button>
+                        <span id="shuttle-booking-info-text" class="shuttle-booking-info-text" role="tooltip">Booking opens at 4:00 PM two days before travel and closes 10 minutes before departure. Bookings are confirmed immediately when enough seats are available for the group.</span>
+                    </div>
+                    <p class="panel-caption">@Model.DirectionTitle</p>
+                </div>
+            </div>
+            <form method="dialog" id="close-shuttle-booking">
+                <button type="submit" class="icon-button dialog-close" aria-label="Close booking dialog" data-tooltip="Close">
+                    <svg aria-hidden="true"><use href="#icon-close" /></svg>
+                </button>
+            </form>
+        </div>
+        <div class="panel-body">
+            @if (Model.OpenBooking && error is not null)
+            {
+                <div class="alert alert-danger" role="alert" tabindex="-1" data-booking-error>@error</div>
+            }
+            <div class="shuttle-booking-schedule" data-time-slots-url="@Url.Action("TimeSlots", "ShuttleBooking")">
+                <div>
+                    <div class="field">
+                        <label for="service-date">Travel day</label>
+                        <select id="service-date" name="serviceDate">
+                            @{
+                                var today = DateOnly.FromDateTime(DateTime.Today);
+                            }
+
+                            @foreach (var offset in new[] { 0, 1, 2 })
+                            {
+                                var day = today.AddDays(offset);
+
+                                <option value="@day.ToString("yyyy-MM-dd")"
+                                        selected="@(offset == 0)">
+                                    @day.ToString("dddd, dd MMM yyyy")
+                                </option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <div class="field">
+                        <label for="ShuttleTripId">Time slot</label>
+                        <select id="ShuttleTripId" name="ShuttleTripId" form="shuttle-booking-form" aria-describedby="shuttle-seat-summary" required>
+                            <option value="">Select a time slot</option>
+                            @foreach (var trip in Model.Trips)
+                            {
+                                <option value="@trip.ShuttleTripId" data-booked-seats="@trip.OccupiedSeats" data-available-seats="@trip.AvailableSeats" disabled="@(!trip.CanAcceptBooking || DateTime.Now < trip.BookingOpensOn || DateTime.Now > trip.BookingClosesOn)">
+                                    @trip.DepartureTime.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture)@(trip.ArrivalTime.HasValue ? " - " + trip.ArrivalTime.Value.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) : "")
+                                </option>
+                            }
+                        </select>
+                        <span id="shuttle-seat-summary" class="seat-summary" role="status" aria-live="polite">Select a time slot to see seat availability.</span>
+                    </div>
+                </div>
+            </div>
+            <form asp-action="Create" method="post" id="shuttle-booking-form" class="shuttle-booking-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ShuttleType" value="@Model.ShuttleType" />
+                <input type="hidden" name="ServiceDate" id="booking-service-date" value="@Model.ServiceDate.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="FromEntityId" value="@Model.FromEntityId" />
+                <input type="hidden" name="ToEntityId" value="@Model.ToEntityId" />
+                <div class="booking-step">Add travellers</div>
+                <fieldset>
+                    <legend>Employees</legend>
+                    <div class="traveler-grid">
+                        @foreach (var traveler in Model.Travelers)
+                        {
+                            <label class="shuttle-traveler">
+                                <input type="checkbox" name="TravelerUserIds" value="@traveler.UserId" />
+                                @traveler.Name
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Contract employees</legend>
+                    <div class="guest-list" id="contract-employee-list"></div>
+                    <button class="button small" type="button" id="add-contract-employee">
+                        <svg aria-hidden="true"><use href="#icon-plus" /></svg>
+                        Add contract employee
+                    </button>
+                </fieldset>
+                <div class="form-actions">
+                    <button class="button" type="submit" form="close-shuttle-booking">Cancel</button>
+                    <button class="button primary" type="submit">Book shuttle</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const dialog = document.getElementById('shuttle-booking-dialog');
+            const open = document.getElementById('open-shuttle-booking');
+            if (!dialog || !open) return;
+
+            const bookingInfo = dialog.querySelector('.shuttle-booking-info');
+            bookingInfo?.addEventListener('click', () => {
+                bookingInfo.setAttribute('aria-expanded', bookingInfo.getAttribute('aria-expanded') === 'true' ? 'false' : 'true');
+            });
+            bookingInfo?.addEventListener('blur', () => bookingInfo.setAttribute('aria-expanded', 'false'));
+            dialog.addEventListener('click', event => {
+                if (bookingInfo && event.target instanceof Node && !bookingInfo.contains(event.target)) bookingInfo.setAttribute('aria-expanded', 'false');
+            });
+            dialog.addEventListener('close', () => bookingInfo?.setAttribute('aria-expanded', 'false'));
+
+            const schedule = dialog.querySelector('.shuttle-booking-schedule');
+            const dateSelect = document.getElementById('service-date');
+            const tripSelect = document.getElementById('ShuttleTripId');
+            const seatSummary = document.getElementById('shuttle-seat-summary');
+            const noTrips = document.getElementById('shuttle-no-trips');
+            const dateError = document.getElementById('shuttle-date-error');
+            const bookingServiceDate = document.getElementById('booking-service-date');
+            const updateSeatSummary = () => {
+                const selected = tripSelect instanceof HTMLSelectElement ? tripSelect.selectedOptions[0] : null;
+                if (seatSummary) {
+                    seatSummary.textContent = selected && selected.value
+                        ? `Booked seats: ${selected.dataset.bookedSeats} | Available seats: ${selected.dataset.availableSeats}`
+                        : 'Select a time slot to see seat availability.';
+                }
+            };
+            tripSelect?.addEventListener('change', updateSeatSummary);
+            updateSeatSummary();
+
+            let slotRequest = new AbortController();
+            if (schedule instanceof HTMLElement && dateSelect instanceof HTMLSelectElement && tripSelect instanceof HTMLSelectElement) {
+                dateSelect.addEventListener('change', async () => {
+                    const selectedDate = dateSelect.value;
+                    tripSelect.replaceChildren(new Option('Select a time slot', ''));
+                    updateSeatSummary();
+                    if (bookingServiceDate instanceof HTMLInputElement) bookingServiceDate.value = selectedDate;
+                    if (noTrips) noTrips.hidden = true;
+                    if (dateError) dateError.hidden = true;
+
+                    slotRequest?.abort();
+                    const request = new AbortController();
+                    slotRequest = request;
+                    schedule.setAttribute('aria-busy', 'true');
+                    try {
+                        const timeSlotsUrl = schedule.dataset.timeSlotsUrl;
+                        if (!timeSlotsUrl) throw new Error('Time slot service is unavailable. Please try again.');
+                        const url = new URL(timeSlotsUrl, window.location.href);
+                        url.searchParams.set('serviceDate', selectedDate);
+                        const response = await fetch(url, {
+                            headers: { Accept: 'application/json' },
+                            signal: request.signal
+                        });
+                        if (!response.ok) throw new Error('Unable to load time slots for that travel day. Please try again.');
+                        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The time slots response was not valid. Please try again.');
+                        const result = await response.json();
+                        if (selectedDate !== dateSelect.value) return;
+                        if (!Array.isArray(result.trips)) throw new Error('The time slots response was not valid. Please try again.');
+
+                        for (const trip of result.trips) {
+                            const option = new Option(
+                                trip.arrivalTime ? `${trip.departureTime} - ${trip.arrivalTime}` : trip.departureTime,
+                                String(trip.shuttleTripId)
+                            );
+                            option.dataset.bookedSeats = String(trip.occupiedSeats);
+                            option.dataset.availableSeats = String(trip.availableSeats);
+                            option.disabled = !trip.canSelect;
+                            tripSelect.add(option);
+                        }
+                        if (noTrips) noTrips.hidden = result.trips.length > 0;
+                    } catch (error) {
+                        if (error instanceof DOMException && error.name === 'AbortError') return;
+                        if (dateError) {
+                            dateError.textContent = error instanceof Error ? error.message : 'Unable to load time slots. Please try again.';
+                            dateError.hidden = false;
+                        }
+                    } finally {
+                        if (slotRequest === request) {
+                            schedule.removeAttribute('aria-busy');
+                        }
+                    }
+                });
+            }
+
+            const showBooking = () => {
+                dialog.showModal();
+                (dialog.querySelector('[data-booking-error]') ?? document.getElementById('service-date')).focus();
+            };
+            open.addEventListener('click', showBooking);
+            dialog.addEventListener('close', () => open.focus());
+            if (dialog.dataset.reopen === 'true') showBooking();
+
+            const list = document.getElementById('contract-employee-list');
+            const add = document.getElementById('add-contract-employee');
+            const bookingForm = document.querySelector('form.shuttle-booking-form');
+            add?.addEventListener('click', () => {
+                if (!list || !bookingForm) throw new Error('Contract employee booking form is unavailable.');
+                const index = list.children.length;
+                const row = document.createElement('div');
+                row.className = 'guest-row';
+                row.innerHTML = `<label class="field">Token number<input name="ContractEmployees[${index}].TokenNumber" maxlength="100" required aria-describedby="contract-lookup-status-${index}" /><span id="contract-lookup-status-${index}" role="status" aria-live="polite">Enter the token number, then leave the field to look up the employee.</span></label><label class="field">Employee name<input name="ContractEmployees[${index}].Name" maxlength="200" readonly /></label>`;
+                list.appendChild(row);
+                const token = row.querySelector('input');
+                const name = row.querySelectorAll('input')[1];
+                const status = row.querySelector('[role="status"]');
+                const verificationToken = bookingForm.querySelector('input[name="__RequestVerificationToken"]');
+                if (!token || !name || !status || !(verificationToken instanceof HTMLInputElement)) throw new Error('Contract employee lookup controls are unavailable.');
+                let version = 0;
+                let pendingToken = '';
+                token.setCustomValidity('Enter a token number and leave the field to look up the employee.');
+
+                token.addEventListener('input', () => {
+                    version++;
+                    pendingToken = '';
+                    name.value = '';
+                    status.textContent = 'Leave the field to look up the employee.';
+                    token.setCustomValidity('Leave the token field and wait for the employee name.');
+                });
+                token.addEventListener('keydown', event => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        token.blur();
+                    }
+                });
+                token.addEventListener('blur', async () => {
+                    const tokenNumber = token.value.trim();
+                    if (!tokenNumber || name.value || pendingToken === tokenNumber) return;
+                    const currentVersion = version;
+                    pendingToken = tokenNumber;
+                    status.textContent = 'Looking up employee name...';
+                    token.setCustomValidity('Wait for the employee lookup to finish.');
+                    const body = new FormData();
+                    body.append('__RequestVerificationToken', verificationToken.value);
+                    body.append('tokenNumber', tokenNumber);
+                    try {
+                        const response = await fetch('@Url.Action("LookupContractEmployee", "ShuttleBooking")', { method: 'POST', body });
+                        if (currentVersion !== version) return;
+                        if (!response.ok) throw new Error('Lookup failed');
+                        const result = await response.json();
+                        if (currentVersion !== version) return;
+                        if (typeof result.name !== 'string' || !result.name.trim()) throw new Error('Missing employee name');
+                        name.value = result.name;
+                        token.setCustomValidity('');
+                        status.textContent = 'Employee name found.';
+                    } catch (error) {
+                        if (currentVersion !== version) return;
+                        status.textContent = 'Unable to find the employee name. Check the token number, then leave the field to try again.';
+                        token.setCustomValidity(status.textContent);
+                    } finally {
+                        if (currentVersion === version) pendingToken = '';
+                    }
+                });
+                token.focus();
+            });
+        })();
+    </script>
+    <script>
+        // Client-side status filter for "My shuttle bookings" (no server round trip).
+        (() => {
+            const group = document.querySelector('[data-status-filters]');
+            if (!group) return;
+            const buttons = [...group.querySelectorAll('[data-status-filter]')];
+            const rows = [...document.querySelectorAll('[data-status-row]')];
+            const empty = document.querySelector('[data-status-filter-empty]');
+            group.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-status-filter]');
+                if (!button) return;
+                const key = button.dataset.statusFilter;
+                buttons.forEach((b) => { const on = b === button; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
+                let visible = 0;
+                rows.forEach((row) => { const show = key === 'all' || row.dataset.statusRow === key; row.hidden = !show; if (show) visible++; });
+                if (empty) empty.hidden = visible > 0;
+            });
+        })();
+    </script>
+}
+
+<section class="panel shuttle-bookings" aria-labelledby="my-shuttle-bookings-title">
+    <div class="panel-head">
+        <div>
+            <h2 id="my-shuttle-bookings-title">My shuttle bookings</h2>
+            @if (Model.CanBookInterim)
+            {
+                <p class="panel-caption">@Model.MyBookings.Count @(Model.MyBookings.Count == 1 ? "booking" : "bookings")</p>
+            }
+        </div>
+        @if (Model.CanBookInterim && Model.MyBookings.Count > 0)
+        {
+            <div class="status-filters" role="group" aria-label="Filter bookings by status" data-status-filters>
+                @foreach (var filter in bookingFilters.Where(f => f.Key == "all" || f.Count > 0))
+                {
+                    <button type="button" class="status-filter @(filter.Key == "all" ? "is-active" : "")" data-status-filter="@filter.Key" aria-pressed="@(filter.Key == "all" ? "true" : "false")">
+                        @filter.Label <span>@filter.Count</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+    @if (!Model.CanBookInterim)
+    {
+        <div class="status-empty">
+            <span class="status-empty-icon" aria-hidden="true"><svg><use href="#icon-bus" /></svg></span>
+            <strong>Interim shuttle not available</strong>
+            <p>Interim shuttle bookings are available only for MRV or MSPT.</p>
+        </div>
+    }
+    else if (Model.MyBookings.Count == 0)
+    {
+        <div class="status-empty">
+            <span class="status-empty-icon" aria-hidden="true"><svg><use href="#icon-bus" /></svg></span>
+            <strong>No shuttle bookings yet</strong>
+            <p>Select Book shuttle to plan your first trip.</p>
+        </div>
+    }
+    else
+    {
+        <p class="panel-note">
+            <svg aria-hidden="true"><use href="#icon-clock" /></svg>
+            Bookings can be cancelled before the cutoff, 20 minutes prior to departure. Only the booker can cancel a group booking.
+        </p>
+        <div class="table-wrap status-table-wrap">
+            <table class="status-table booking-table" aria-labelledby="my-shuttle-bookings-title">
+                <thead>
+                    <tr>
+                        <th scope="col">Trip</th>
+                        <th scope="col">Route</th>
+                        <th scope="col">Travelers</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="actions-column">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var booking in Model.MyBookings)
+                    {
+                        var statusKey = StatusKey(booking.Status);
+                        <tr data-status-row="@FilterGroup(statusKey)">
+                            <td data-label="Trip">
+                                <strong class="cell-primary cell-nowrap">@booking.ServiceDate.ToString("dd MMM yyyy")</strong>
+                                <span class="cell-secondary cell-with-icon cell-nowrap"><svg aria-hidden="true"><use href="#icon-clock" /></svg>@booking.DepartureTime.ToString("HH:mm")@(booking.ArrivalTime.HasValue ? " - " + booking.ArrivalTime.Value.ToString("HH:mm") : "")</span>
+                            </td>
+                            <td data-label="Route">
+                                <span class="route-pair">
+                                    <span>@booking.FromEntity</span>
+                                    <svg aria-hidden="true"><use href="#icon-arrow-right" /></svg>
+                                    <span>@booking.ToEntity</span>
+                                </span>
+                            </td>
+                            <td data-label="Travelers" class="notes-cell">
+                                <span class="cell-note" title="@booking.TravelerName">@booking.TravelerName</span>
+                            </td>
+                            <td data-label="Status">
+                                <span class="request-status status-pill status-@statusKey">@booking.Status</span>
+                            </td>
+                            <td data-label="Actions" class="actions-column">
+                                @if (booking.CanCancel)
+                                {
+                                    <form asp-action="Cancel" method="post" class="booking-cancel-form" onsubmit="return confirm('Cancel this shuttle booking?')">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="ShuttleBookingId" value="@booking.ShuttleBookingId" />
+                                        <input type="hidden" name="ShuttleType" value="@Model.ShuttleType" />
+                                        <input type="hidden" name="ServiceDate" value="@Model.ServiceDate.ToString("yyyy-MM-dd")" />
+                                        <small class="cell-secondary cell-nowrap">Before @booking.CancellationClosesOn.ToString("dd MMM yyyy HH:mm")</small>
+                                        <button class="icon-button is-danger" type="submit" aria-label="Cancel booking on @booking.ServiceDate.ToString("dd MMM yyyy")" data-tooltip="Cancel booking">
+                                            <svg aria-hidden="true"><use href="#icon-cancel" /></svg>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="cell-muted" aria-label="No actions available">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    <tr class="status-filter-empty" hidden data-status-filter-empty>
+                        <td colspan="5">No bookings match this filter.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
