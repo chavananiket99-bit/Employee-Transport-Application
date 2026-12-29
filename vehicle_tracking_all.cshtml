@@ -1,0 +1,62 @@
+@model EmployeeTransportApplication.Models.VehicleTrackingIndexViewModel
+@{
+    ViewData["Title"] = "All vehicle tracking";
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Central Admin / Vehicle Tracking</div>
+        <h1>All vehicle tracking</h1>
+        <div class="page-description">Latest GPS positions and route assignments for active vehicles. Positions older than 15 minutes are marked stale.</div>
+    </div>
+    <div class="page-actions">
+        <a class="button" asp-controller="CentralAdmin" asp-action="Index">
+            <svg aria-hidden="true"><use href="#icon-route" /></svg>
+            Route monitoring
+        </a>
+    </div>
+</div>
+
+<section class="panel all-vehicles-panel">
+    <div class="panel-head">
+        <h2>Active vehicles <span class="tab-count">@Model.Vehicles.Count</span></h2>
+        <a class="icon-button vehicles-refresh" asp-action="All" aria-label="Refresh positions" data-tooltip="Refresh positions">
+            <svg aria-hidden="true"><use href="#icon-refresh" /></svg>
+        </a>
+    </div>
+    <div class="table-wrap" role="region" aria-label="All active vehicle positions" tabindex="0">
+        <table class="status-table data-table all-vehicles-table">
+            <thead><tr><th scope="col">Vehicle</th><th scope="col" class="num">Capacity</th><th scope="col">Entity</th><th scope="col">Route</th><th scope="col">Tracking status</th><th scope="col">Location</th><th scope="col" class="num">Speed</th><th scope="col">Last updated (UTC)</th><th scope="col">Source</th></tr></thead>
+            <tbody>
+                @if (Model.Vehicles.Count == 0)
+                {
+                    <tr class="status-filter-empty"><td colspan="9">No active vehicles found.</td></tr>
+                }
+                @foreach (var vehicle in Model.Vehicles)
+                {
+                    <tr>
+                        <td data-label="Vehicle"><strong class="cell-primary vehicle-number">@vehicle.VehicleNumber</strong></td>
+                        <td data-label="Capacity" class="num">@vehicle.Capacity</td>
+                        <td data-label="Entity">@(vehicle.EntityName ?? "Not assigned")</td>
+                        <td data-label="Route">@(vehicle.RouteName ?? "Not assigned")</td>
+                        <td data-label="Tracking status"><span class="request-status status-pill @(vehicle.TrackingStatus == "Live" ? "status-approved" : "status-pending")">@vehicle.TrackingStatus</span></td>
+                        <td data-label="Location">
+                            @if (vehicle.Latitude.HasValue && vehicle.Longitude.HasValue)
+                            {
+                                var mapQuery = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{vehicle.Latitude.Value},{vehicle.Longitude.Value}");
+                                <a class="vehicle-location-link" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=@mapQuery"><svg aria-hidden="true"><use href="#icon-location" /></svg><span>@vehicle.Latitude.Value.ToString("0.000000"), @vehicle.Longitude.Value.ToString("0.000000")</span></a>
+                            }
+                            else
+                            {
+
+                                <span class="cell-muted">Location unavailable</span>
+                            }
+                        </td>
+                        <td data-label="Speed" class="num cell-nowrap">@(vehicle.SpeedKph.HasValue ? $"{vehicle.SpeedKph.Value:0.0} km/h" : "—")</td>
+                        <td data-label="Last updated (UTC)" class="cell-nowrap">@(vehicle.RecordedOn?.ToString("dd-MMM-yyyy HH:mm:ss") ?? "Not available")</td>
+                        <td data-label="Source" class="cell-muted">@(string.IsNullOrWhiteSpace(vehicle.Source) ? "—" : vehicle.Source)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
