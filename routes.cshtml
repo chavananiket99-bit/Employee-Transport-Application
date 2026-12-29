@@ -1,15 +1,72 @@
 @model EmployeeTransportApplication.Models.RoutesReportViewModel
-@{ ViewData["Title"] = "Routes report"; }
-<div class="page-top"><div><div class="breadcrumb">Reports / Routes</div><h1>Routes report</h1></div><a class="button" asp-controller="Reports" asp-action="Index">Back to reports</a></div>
-<section class="panel"><div class="panel-body"><form method="get" class="form-grid report-filters"><partial name="_ReportEntityFilter" model="Model.EntityFilter" /><div class="field"><label for="search">Search</label><input id="search" name="search" value="@Model.Search" placeholder="Name or code" /></div><div class="field"><label for="routeType">Route type</label><select id="routeType" name="routeType"><option value="">All types</option>@foreach (var value in Model.RouteTypes) { <option selected="@(value == Model.RouteType)">@value</option> }</select></div><div class="field"><label for="active">Status</label><select id="active" name="active"><option value="">All</option><option value="true" selected="@(Model.Active == true)">Active</option><option value="false" selected="@(Model.Active == false)">Inactive</option></select></div><div class="field report-filter-actions"><button class="button primary" type="submit">Apply filters</button><button class="button" type="submit" name="export" value="csv">Export CSV</button></div></form></div></section>
+@{
+    ViewData["Title"] = "Routes report";
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Reports / Routes</div>
+        <h1>Routes report</h1>
+    </div>
+    <div class="page-actions">
+        <a class="button" asp-controller="Reports" asp-action="Index">
+            <svg aria-hidden="true"><use href="#icon-arrow-left" /></svg>
+            Back to reports
+        </a>
+    </div>
+</div>
+
+<section class="panel report-filter-panel">
+    <form method="get" class="form-grid report-filters" id="report-filter-form">
+        <partial name="_ReportEntityFilter" model="Model.EntityFilter" />
+        <div class="field"><label for="search">Search</label><span class="search-field"><svg aria-hidden="true"><use href="#icon-search" /></svg><input id="search" name="search" value="@Model.Search" placeholder="Name or code" /></span></div>
+        <div class="field"><label for="active">Status</label><select id="active" name="active"><option value="">All</option><option value="true" selected="@(Model.Active == true)">Active</option><option value="false" selected="@(Model.Active == false)">Inactive</option></select></div>
+        <div class="field report-filter-actions">
+            <button class="button primary" type="submit">
+                <svg aria-hidden="true"><use href="#icon-filter" /></svg>
+                Apply filters
+            </button>
+        </div>
+    </form>
+</section>
+
 @if (Model.EntitySelectionRequired)
 {
-    <p class="page-description" role="status">Select MRV or MSPT using the entity switcher in the header to view routes for that entity.</p>
+    <p class="panel-note report-entity-note" role="status">
+        <svg aria-hidden="true"><use href="#icon-info" /></svg>
+        <span>Select MRV or MSPT using the entity switcher in the header to view routes for that entity.</span>
+    </p>
 }
-<section class="panel"><div class="panel-head"><h3>Results (@Model.Rows.Count)</h3></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Code</th><th>Type</th><th>From</th><th>To</th><th>Capacity</th><th>Status</th></tr></thead><tbody>
-@if (Model.Rows.Count == 0)
-{
-    <tr><td colspan="7">@(Model.EntitySelectionRequired ? "Select an entity to view routes." : "No routes match the selected filters.")</td></tr>
-}
-@foreach (var row in Model.Rows) { <tr><td>@row.Name</td><td>@row.Code</td><td>@row.RouteType</td><td>@row.StartLocation</td><td>@row.EndLocation</td><td>@row.Capacity</td><td>@(row.IsActive ? "Active" : "Inactive")</td></tr> }
-</tbody></table></div></section>
+
+<section class="panel report-results-panel">
+    <div class="panel-head">
+        <h3>Results <span class="tab-count">@Model.Rows.Count</span></h3>
+        @* Submits the filter form above, so the export uses the current filters. *@
+        <button class="icon-button report-export" type="submit" form="report-filter-form" name="export" value="csv" aria-label="Export CSV" data-tooltip="Export CSV">
+            <svg aria-hidden="true"><use href="#icon-download" /></svg>
+        </button>
+    </div>
+    <div class="table-wrap">
+        <table class="status-table data-table report-table">
+            <thead>
+                <tr><th scope="col">Name</th><th scope="col">Code</th><th scope="col">From</th><th scope="col">To</th><th scope="col" class="num">Capacity</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr class="status-filter-empty"><td colspan="6">@(Model.EntitySelectionRequired ? "Select an entity to view routes." : "No routes match the selected filters.")</td></tr>
+                }
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td data-label="Name"><strong class="cell-primary">@row.Name</strong></td>
+                        <td data-label="Code"><span class="code-chip">@row.Code</span></td>
+                        <td data-label="From">@row.StartLocation</td>
+                        <td data-label="To">@row.EndLocation</td>
+                        <td data-label="Capacity" class="num">@row.Capacity</td>
+                        <td data-label="Status"><span class="request-status status-pill @(row.IsActive ? "status-approved" : "status-cancelled")">@(row.IsActive ? "Active" : "Inactive")</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
