@@ -1,5 +1,81 @@
 @model EmployeeTransportApplication.Models.ShuttlesReportViewModel
-@{ ViewData["Title"] = "Shuttles report"; }
-<div class="page-top"><div><div class="breadcrumb">Reports / Shuttles</div><h1>Shuttles report</h1><div class="page-description">Occupancy reflects recorded confirmed bookings, not verified passenger attendance.</div></div><a class="button" asp-controller="Reports" asp-action="Index">Back to reports</a></div>
-<section class="panel"><div class="panel-body"><form method="get" class="form-grid report-filters"><partial name="_ReportEntityFilter" model="Model.EntityFilter" /><div class="field"><label for="from">From</label><input id="from" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" /></div><div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" /></div><div class="field"><label for="type">Type</label><select id="type" name="type"><option value="">All types</option>@foreach (var value in Model.Types) { <option selected="@(value == Model.Type)">@value</option> }</select></div><div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach (var value in Model.Statuses) { <option selected="@(value == Model.Status)">@value</option> }</select></div><div class="field report-filter-actions"><button class="button primary" type="submit">Apply filters</button><button class="button" type="submit" name="export" value="csv">Export CSV</button></div></form></div></section>
-<section class="panel"><div class="panel-head"><h3>Results (@Model.Rows.Count)</h3></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>From</th><th>To</th><th>Departure</th><th>Status</th><th>Capacity</th><th>Occupancy</th></tr></thead><tbody>@foreach (var row in Model.Rows) { <tr><td>@row.ServiceDate</td><td>@row.Type</td><td>@row.From</td><td>@row.To</td><td>@row.DepartureTime</td><td>@row.Status</td><td>@row.Capacity</td><td>@row.Occupancy</td></tr> }</tbody></table></div></section>
+@{
+    ViewData["Title"] = "Shuttles report";
+    // Styling helper only (pill colour from the existing status text).
+    static string StatusTone(object? status) => (status?.ToString() ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "approved" or "confirmed" or "active" or "completed" => "approved",
+        "waitlisted" => "waitlisted",
+        "pending" or "scheduled" => "pending",
+        "rejected" => "rejected",
+        "cancelled" or "canceled" => "cancelled",
+        _ => "other"
+    };
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Reports / Shuttles</div>
+        <h1>Shuttles report</h1>
+        <div class="page-description">Occupancy reflects recorded confirmed bookings, not verified passenger attendance.</div>
+    </div>
+    <div class="page-actions">
+        <a class="button" asp-controller="Reports" asp-action="Index">
+            <svg aria-hidden="true"><use href="#icon-arrow-left" /></svg>
+            Back to reports
+        </a>
+    </div>
+</div>
+
+<section class="panel report-filter-panel">
+    <form method="get" class="form-grid report-filters" id="report-filter-form">
+        <partial name="_ReportEntityFilter" model="Model.EntityFilter" />
+        <div class="field"><label for="from">From</label><input id="from" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
+        <div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
+        <div class="field"><label for="type">Type</label><select id="type" name="type"><option value="">All types</option>@foreach (var value in Model.Types) {
+        <option selected="@(value == Model.Type)">@value</option>
+                }
+</select></div>
+        <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach (var value in Model.Statuses) {
+        <option selected="@(value == Model.Status)">@value</option>
+                }
+</select></div>
+        <div class="field report-filter-actions">
+            <button class="button primary" type="submit">
+                <svg aria-hidden="true"><use href="#icon-filter" /></svg>
+                Apply filters
+            </button>
+        </div>
+    </form>
+</section>
+
+<section class="panel report-results-panel">
+    <div class="panel-head">
+        <h3>Results <span class="tab-count">@Model.Rows.Count</span></h3>
+        @* Submits the filter form above, so the export uses the current filters. *@
+        <button class="icon-button report-export" type="submit" form="report-filter-form" name="export" value="csv" aria-label="Export CSV" data-tooltip="Export CSV">
+            <svg aria-hidden="true"><use href="#icon-download" /></svg>
+        </button>
+    </div>
+    <div class="table-wrap">
+        <table class="status-table data-table report-table">
+            <thead>
+                <tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Departure</th><th scope="col">Status</th><th scope="col" class="num">Capacity</th><th scope="col" class="num">Occupancy</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td data-label="Date"><strong class="cell-primary cell-nowrap">@row.ServiceDate</strong></td>
+                        <td data-label="Type">@row.Type</td>
+                        <td data-label="From">@row.From</td>
+                        <td data-label="To">@row.To</td>
+                        <td data-label="Departure"><span class="cell-nowrap">@row.DepartureTime</span></td>
+                        <td data-label="Status"><span class="request-status status-pill status-@StatusTone(row.Status)">@row.Status</span></td>
+                        <td data-label="Capacity" class="num">@row.Capacity</td>
+                        <td data-label="Occupancy" class="num">@row.Occupancy</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
