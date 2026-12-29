@@ -1,0 +1,81 @@
+@model IReadOnlyList<EmployeeTransportApplication.Models.RouteProposalRowViewModel>
+@{
+    ViewData["Title"] = "Route change approvals";
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Central Admin / Route governance</div>
+        <h1>Route change approvals</h1>
+        <div class="page-description">Review proposed route additions, modifications and cancellations submitted by MRV/MSPT Admins.</div>
+    </div>
+    <div class="page-actions">
+        <a class="button" asp-controller="CentralAdmin" asp-action="Index">
+            <svg aria-hidden="true"><use href="#icon-route" /></svg>
+            Route monitoring
+        </a>
+    </div>
+</div>
+@if (TempData["Success"] is string success)
+{
+    <p class="success" role="status">@success</p>
+}
+@if (TempData["Error"] is string error)
+{
+    <p class="validation" role="alert">@error</p>
+}
+
+<section class="panel route-approvals-panel">
+    <div class="table-wrap" role="region" aria-label="Route change approval requests" tabindex="0">
+        <table class="status-table data-table route-approvals-table">
+            <thead><tr><th scope="col">Entity</th><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Change</th><th scope="col">Route name</th><th scope="col">Reason</th><th scope="col">Proposed details</th><th scope="col">Status</th><th scope="col">Decision</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr class="status-filter-empty"><td colspan="9">No route change requests found.</td></tr>
+                }
+                @foreach (var proposal in Model)
+                {
+                    var statusTone = proposal.Status switch { "Pending" => "status-pending", "Approved" => "status-approved", "Rejected" => "status-rejected", _ => "status-cancelled" };
+                    <tr>
+                        <td data-label="Entity"><span class="entity-chip">@proposal.EntityName</span></td>
+                        <td data-label="Submitted" class="cell-date">@proposal.SubmittedOn.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                        <td data-label="Submitter">@proposal.SubmittedByName</td>
+                        <td data-label="Change">@proposal.ChangeType</td>
+                        <td data-label="Route name"><strong class="cell-primary">@proposal.RouteName</strong></td>
+                        <td data-label="Reason" class="cell-reason">@proposal.Reason</td>
+                        <td data-label="Proposed details">
+                            @if (!string.IsNullOrWhiteSpace(proposal.ProposedValues))
+                            {
+                                <details class="proposal-details">
+                                    <summary><svg aria-hidden="true"><use href="#icon-eye" /></svg>View proposal</summary>
+                                    <pre>@proposal.ProposedValues</pre>
+                                </details>
+                            }
+                        </td>
+                        <td data-label="Status"><span class="request-status status-pill @statusTone">@proposal.Status</span></td>
+                        <td data-label="Decision">
+                            @if (proposal.Status == "Pending")
+                            {
+                                <form asp-action="Decide" method="post" class="form-inline approval-decision">
+                                    @Html.AntiForgeryToken()<input type="hidden" name="id" value="@proposal.ProposalId" />
+                                    <label class="visually-hidden" for="remarks-@proposal.ProposalId">Decision comments</label>
+                                    <input id="remarks-@proposal.ProposalId" name="remarks" maxlength="500" placeholder="Comments" />
+                                    <div class="approval-actions">
+                                        <button class="icon-button" type="reset" aria-label="Cancel" data-tooltip="Clear comments"><svg aria-hidden="true"><use href="#icon-undo" /></svg></button>
+                                        <button class="icon-button is-success" type="submit" name="approve" value="true" aria-label="Approve" data-tooltip="Approve"><svg aria-hidden="true"><use href="#icon-check" /></svg></button>
+                                        <button class="icon-button is-danger" type="submit" name="approve" value="false" aria-label="Reject" data-tooltip="Reject"><svg aria-hidden="true"><use href="#icon-close" /></svg></button>
+                                    </div>
+                                </form>
+                            }
+                            else
+                            {
+
+                                <span class="cell-muted">@proposal.DecisionReason</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
