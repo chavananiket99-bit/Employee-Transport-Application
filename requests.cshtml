@@ -1,5 +1,80 @@
 @model EmployeeTransportApplication.Models.RequestsReportViewModel
-@{ ViewData["Title"] = "All requests report"; }
-<div class="page-top"><div><div class="breadcrumb">Reports / All requests</div><h1>All requests report</h1></div><a class="button" asp-controller="Reports" asp-action="Index">Back to reports</a></div>
-<section class="panel"><div class="panel-body"><form method="get" class="form-grid report-filters"><partial name="_ReportEntityFilter" model="Model.EntityFilter" /><div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach (var value in Model.Statuses) { <option selected="@(value == Model.Status)">@value</option> }</select></div><div class="field"><label for="routeId">Route</label><select id="routeId" name="routeId"><option value="">All routes</option>@foreach (var route in Model.Routes) { <option value="@route.Id" selected="@(route.Id == Model.RouteId)">@route.Name</option> }</select></div><div class="field"><label for="from">From</label><input id="from" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" /></div><div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" /></div><div class="field report-filter-actions"><button class="button primary" type="submit">Apply filters</button><button class="button" type="submit" name="export" value="csv">Export CSV</button></div></form></div></section>
-<section class="panel"><div class="panel-head"><h3>Results (@Model.Rows.Count)</h3></div><div class="table-wrap"><table><thead><tr><th>Request</th><th>User</th><th>Type</th><th>Route</th><th>Status</th><th>Start date / proposed last travel date</th><th>End date</th><th>Created</th></tr></thead><tbody>@foreach (var row in Model.Rows) { <tr><td>@row.RequestId</td><td>@row.UserId</td><td>@row.RequestType</td><td>@row.Route</td><td>@row.Status</td><td>@row.RequestedStartDate</td><td>@row.RequestedEndDate</td><td>@row.CreatedOn</td></tr> }</tbody></table></div></section>
+@{
+    ViewData["Title"] = "All requests report";
+    // Styling helper only (pill colour from the existing status text).
+    static string StatusTone(object? status) => (status?.ToString() ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "approved" or "confirmed" => "approved",
+        "waitlisted" => "waitlisted",
+        "pending" => "pending",
+        "rejected" => "rejected",
+        "cancelled" or "canceled" => "cancelled",
+        _ => "other"
+    };
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Reports / All requests</div>
+        <h1>All requests report</h1>
+    </div>
+    <div class="page-actions">
+        <a class="button" asp-controller="Reports" asp-action="Index">
+            <svg aria-hidden="true"><use href="#icon-arrow-left" /></svg>
+            Back to reports
+        </a>
+    </div>
+</div>
+
+<section class="panel report-filter-panel">
+    <form method="get" class="form-grid report-filters" id="report-filter-form">
+        <partial name="_ReportEntityFilter" model="Model.EntityFilter" />
+        <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>@foreach (var value in Model.Statuses) {
+        <option selected="@(value == Model.Status)">@value</option>
+                }
+</select></div>
+        <div class="field"><label for="routeId">Route</label><select id="routeId" name="routeId"><option value="">All routes</option>@foreach (var route in Model.Routes) {
+        <option value="@route.Id" selected="@(route.Id == Model.RouteId)">@route.Name</option>
+                }
+</select></div>
+        <div class="field"><label for="from">From</label><input id="from" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" /></div>
+        <div class="field"><label for="to">To</label><input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" /></div>
+        <div class="field report-filter-actions">
+            <button class="button primary" type="submit">
+                <svg aria-hidden="true"><use href="#icon-filter" /></svg>
+                Apply filters
+            </button>
+        </div>
+    </form>
+</section>
+
+<section class="panel report-results-panel">
+    <div class="panel-head">
+        <h3>Results <span class="tab-count">@Model.Rows.Count</span></h3>
+        @* Submits the filter form above, so the export uses the current filters. *@
+        <button class="icon-button report-export" type="submit" form="report-filter-form" name="export" value="csv" aria-label="Export CSV" data-tooltip="Export CSV">
+            <svg aria-hidden="true"><use href="#icon-download" /></svg>
+        </button>
+    </div>
+    <div class="table-wrap">
+        <table class="status-table data-table report-table requests-report-table">
+            <thead>
+                <tr><th scope="col">Request</th><th scope="col">User</th><th scope="col">Type</th><th scope="col">Route</th><th scope="col">Status</th><th scope="col">Start date / proposed last travel date</th><th scope="col">End date</th><th scope="col">Created</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td data-label="Request"><strong class="cell-primary">@row.RequestId</strong></td>
+                        <td data-label="User"><span class="user-ref">@row.UserId</span></td>
+                        <td data-label="Type">@row.RequestType</td>
+                        <td data-label="Route">@row.Route</td>
+                        <td data-label="Status"><span class="request-status status-pill status-@StatusTone(row.Status)">@row.Status</span></td>
+                        <td data-label="Start date / proposed last travel date"><span class="cell-nowrap">@row.RequestedStartDate</span></td>
+                        <td data-label="End date"><span class="cell-nowrap">@row.RequestedEndDate</span></td>
+                        <td data-label="Created"><span class="cell-nowrap">@row.CreatedOn.ToIndiaStandardTimeDisplay()</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
