@@ -1,0 +1,52 @@
+@model EmployeeTransportApplication.Models.CentralAdminDashboardViewModel
+@{
+    ViewData["Title"] = "Central Admin monitoring";
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Employee Transport / Central Admin</div>
+        <h1>Route monitoring</h1>
+        <div class="page-description">Cross-entity operational status, route capacity, requests, shuttle bookings and feedback.</div>
+    </div>
+    <div class="page-actions">
+        <a class="button primary" asp-controller="VehicleTracking" asp-action="All">All vehicle tracking</a>
+        <a class="button" asp-controller="RouteProposals" asp-action="Review">Route change requests</a>
+    </div>
+</div>
+<section class="summary-grid" aria-label="Operational summary">
+    <article class="summary-card"><span>Pending approvals</span><strong>@Model.PendingRequests</strong><a asp-controller="Requests" asp-action="Workbench">Open workbench</a></article>
+    <article class="summary-card"><span>Route change requests</span><strong>@Model.PendingRouteProposals</strong><a asp-controller="RouteProposals" asp-action="Review">Review proposals</a></article>
+    <article class="summary-card"><span>Interim shuttle bookings</span><strong>@Model.InterimShuttleBookings</strong><a asp-controller="OperationalReports" asp-action="ShuttleBookings">View bookings</a></article>
+    <article class="summary-card"><span>Open feedback</span><strong>@Model.OpenFeedback</strong><a asp-controller="AdminFeedback" asp-action="FeedbackDashboard">Review feedback</a></article>
+</section>
+<section class="panel">
+    <div class="panel-head"><h2>Route capacity by entity</h2><a class="button small" asp-controller="OperationalReports" asp-action="Capacity" asp-route-allEntities="true">Operational report</a></div>
+    <div class="table-wrap" role="region" aria-label="Route capacity by entity" tabindex="0">
+        <table>
+            <thead><tr><th>Entity</th><th>Route</th><th>Capacity</th><th>Occupied</th><th>Available</th><th>Waiting list</th></tr></thead>
+            <tbody>
+            @if (Model.Routes.Count == 0)
+            {
+                <tr><td colspan="6">No active routes found.</td></tr>
+            }
+            @foreach (var route in Model.Routes)
+            {
+                <tr>
+                    <td>@route.EntityName</td>
+                    <td><strong>@route.RouteName</strong>@if (!string.IsNullOrWhiteSpace(route.StartLocation) || !string.IsNullOrWhiteSpace(route.EndLocation)) { <div>@route.StartLocation &rarr; @route.EndLocation</div> }</td>
+                    <td>@route.Capacity</td><td>@route.AllocatedSeats</td><td>@route.AvailableCapacity</td>
+                    <td>
+                        @if (route.WaitingListDetails.Count == 0) { <span>0</span> }
+                        else { <strong>@route.WaitlistCount</strong>@foreach (var entry in route.WaitingListDetails) { <div>@entry</div> } }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+<div class="page-actions">
+    <a class="button" asp-controller="AdminFeedback" asp-action="FeedbackDashboard">Feedback management</a>
+    <a class="button" asp-controller="Reports" asp-action="Index">Consolidated reports</a>
+    <a class="button" asp-controller="OperationalReports" asp-action="Audit">Audit and activity</a>
+</div>
