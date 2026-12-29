@@ -1,83 +1,125 @@
-@model EmployeeTransportApplication.Models.RouteProposalIndexViewModel
+@model EmployeeTransportApplication.Models.RouteManagementViewModel
 @{
-    ViewData["Title"] = "Route management";
-    var proposalInput = Model.Form;
-    var routes = ViewBag.Routes as IReadOnlyList<EmployeeTransportApplication.Models.LocationOptionViewModel> ?? [];
-    var routeSelectionRequired = proposalInput.ChangeType is "Modify" or "Cancel";
-    var operatingDays = EmployeeTransportApplication.Services.OperatingDays.Parse(proposalInput.FrequencyDays);
-    var startTime = proposalInput.StartTime?.ToString("HH:mm");
-    var endTime = proposalInput.EndTime?.ToString("HH:mm");
+    var pageTitle = User.IsInRole("Central Admin") ? "Route Master" : "Route management";
+    ViewData["Title"] = pageTitle;
 }
-<div class="page-top"><div><div class="breadcrumb">@EmployeeTransportApplication.Services.EntitySelectionRules.OperationsAdminLabel(User) / Route management</div><h1>Route management</h1><div class="page-description">Submit route additions, modifications or cancellations for Central Admin approval.</div></div><div class="page-actions"><a class="button" asp-controller="Home" asp-action="AdminDashboard">Back to dashboard</a><a class="button" asp-action="Pending">Route change management</a></div></div>
-@if (TempData["Success"] is string success) { <p class="success" role="status">@success</p> }
-<section class="panel">
-    <div class="panel-head"><h2>Submit a route request</h2></div>
-    <form asp-action="Submit" method="post" class="form-grid">
-        @Html.AntiForgeryToken()
-        @Html.ValidationSummary(false, "", new { @class = "validation", role = "alert" })
-        <div class="field"><label for="ChangeType">Change type</label><select id="ChangeType" name="ChangeType"><option value="Add" selected="@(proposalInput.ChangeType == "Add")">Add route</option><option value="Modify" selected="@(proposalInput.ChangeType == "Modify")">Modify route</option><option value="Cancel" selected="@(proposalInput.ChangeType == "Cancel")">Cancel route</option></select></div>
-        <div class="field" id="existing-route-field" hidden="@(!routeSelectionRequired)" style="@(routeSelectionRequired ? "display:grid" : "display:none")"><label for="RouteId">Existing route</label><select id="RouteId" name="RouteId" required="@routeSelectionRequired"><option value="">Select route (required for Modify/Cancel)</option>@foreach (var route in routes) { <option value="@route.Id" selected="@(proposalInput.RouteId == route.Id)">@route.Name</option> }</select></div>
-        <div class="field"><label for="Name">Route name</label><input id="Name" name="Name" value="@proposalInput.Name" maxlength="150" /></div>
-        <div class="field"><label for="RouteType">Route type</label><select id="RouteType" name="RouteType"><option value="">Select route type</option><option value="Pickup" selected="@(string.Equals(proposalInput.RouteType, "Pickup", StringComparison.OrdinalIgnoreCase))">Pick up</option><option value="Drop" selected="@(string.Equals(proposalInput.RouteType, "Drop", StringComparison.OrdinalIgnoreCase))">Drop</option></select></div>
-        <div class="field"><label for="LocationId">Location</label><select id="LocationId" name="LocationId"><option value="">Select location</option>@foreach (var location in Model.Locations) { <option value="@location.Id" selected="@(proposalInput.LocationId == location.Id)">@location.Name</option> }</select></div>
-        <div class="field"><label for="StartLocation">Start location</label><input id="StartLocation" name="StartLocation" value="@proposalInput.StartLocation" maxlength="150" /></div>
-        <div class="field"><label for="EndLocation">End location</label><input id="EndLocation" name="EndLocation" value="@Model.EntityCode" maxlength="150" readonly aria-readonly="true" /></div>
-        <div class="field"><label for="StartTime">Start time</label><input id="StartTime" name="StartTime" type="time" value="@startTime" /></div>
-        <div class="field"><label for="EndTime">End time</label><input id="EndTime" name="EndTime" type="time" value="@endTime" /></div>
-        <div class="field"><label for="Capacity">Vehicle capacity</label><input id="Capacity" name="Capacity" type="number" min="1" max="1000" value="@proposalInput.Capacity" required /></div>
-        <div class="field"><label for="WaitlistLimit">Waitlist limit</label><input id="WaitlistLimit" name="WaitlistLimit" type="number" min="0" max="1000" value="@proposalInput.WaitlistLimit" required /></div>
-        <input id="FrequencyDays" name="FrequencyDays" type="hidden" value="@proposalInput.FrequencyDays" />
-        <div class="field form-span">
-            <label for="route-proposal-frequency">Operating frequency</label>
-            <select id="route-proposal-frequency" aria-describedby="route-proposal-frequency-help">
-                <option value="">Select frequency</option>
-                <option value="weekdays">Weekdays (Monday to Friday)</option>
-                <option value="monday-saturday">Monday to Saturday</option>
-                <option value="weekend">Weekend (Saturday to Sunday)</option>
-                <option value="sunday">Only Sunday</option>
-                <option value="all-days">All Days (Monday to Sunday)</option>
-                <option value="custom">Custom operating days</option>
-            </select>
-            <small id="route-proposal-frequency-help">Select a preset or choose individual operating days below.</small>
+
+@if (TempData["Success"] is string success)
+{
+    <p class="alert alert-success" role="status">@success</p>
+}
+@if (TempData["Error"] is string error)
+{
+    <p class="validation" role="alert">@error</p>
+}
+
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">@EmployeeTransportApplication.Services.EntitySelectionRules.OperationsAdminLabel(User) / @pageTitle</div>
+        <h1>@pageTitle</h1>
+        <div class="page-description">@(User.IsInRole("Central Admin") ? "Manage routes directly for the selected entity." : "View routes and submit changes for Central Admin approval.")</div>
+    </div>
+    <div class="page-actions">
+        @if (!User.IsInRole("Central Admin"))
+        {
+            <a class="button" asp-action="Pending"><svg aria-hidden="true"><use href="#icon-list" /></svg>Pending Route Approvals</a>
+        }
+        <a class="button primary" asp-action="Form"><svg aria-hidden="true"><use href="#icon-plus" /></svg>Add new route</a>
+    </div>
+</div>
+
+<section class="panel request-status-panel">
+    <div class="panel-head">
+        <div>
+            <h3>Routes</h3>
+            <p class="panel-caption">@Model.TotalRoutes @(Model.TotalRoutes == 1 ? "route" : "routes") in the selected entity</p>
         </div>
-        <fieldset class="field full field-group">
-            <legend>Operating days</legend>
-            <div class="checkbox-grid" data-route-proposal-days>
-                @foreach (var day in EmployeeTransportApplication.Services.OperatingDays.All)
-                {
-                    <label class="day-checkbox">
-                        <input type="checkbox" value="@day" checked="@(operatingDays.Contains(day, StringComparer.OrdinalIgnoreCase))" />
-                        <span>@day</span>
-                    </label>
-                }
-            </div>
-        </fieldset>
-        <div class="field"><label for="DriverName">Driver name</label><input id="DriverName" name="DriverName" value="@proposalInput.DriverName" maxlength="200" /></div>
-        <div class="field"><label for="DriverContactNo">Contact no</label><input id="DriverContactNo" name="DriverContactNo" type="tel" value="@proposalInput.DriverContactNo" maxlength="20" /></div>
-        <div class="field"><label for="VehicleNumber">Vehicle number</label><input id="VehicleNumber" name="VehicleNumber" value="@proposalInput.VehicleNumber" maxlength="50" /></div>
-        <div class="field"><label for="VehicleType">Vehicle type</label><input id="VehicleType" name="VehicleType" value="@proposalInput.VehicleType" maxlength="100" /></div>
-        <div class="field form-span"><label for="Reason">Business reason</label><textarea id="Reason" name="Reason" rows="3" maxlength="200">@proposalInput.Reason</textarea></div>
-        <div class="form-actions form-span"><a class="button" asp-controller="Home" asp-action="AdminDashboard">Cancel</a><button class="button primary" type="submit">Submit for approval</button></div>
+    </div>
+    <form asp-action="Index" method="get" class="form-inline">
+        <label for="route-search">Search routes</label>
+        <input id="route-search" name="search" value="@Model.Search" type="search" />
+        <button class="button" type="submit">Search</button>
+        @if (!string.IsNullOrEmpty(Model.Search)) { <a class="button" asp-action="Index">Clear</a> }
     </form>
+    @if (Model.TotalRoutes == 0)
+    {
+        <div class="status-empty">
+            <span class="status-empty-icon" aria-hidden="true"><svg><use href="#icon-route" /></svg></span>
+            <strong>No routes found</strong>
+            <p>@(string.IsNullOrEmpty(Model.Search) ? "Routes for the selected entity will appear here." : "No routes match your search.")</p>
+            <a class="button primary" asp-action="Form"><svg aria-hidden="true"><use href="#icon-plus" /></svg>Add new route</a>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap status-table-wrap">
+            <table class="status-table">
+                <thead><tr><th scope="col">Route name</th><th scope="col">Route details</th><th scope="col">Schedule</th><th scope="col">Capacity</th><th scope="col">Status</th><th scope="col">Approval status</th><th scope="col" class="actions-column">Actions</th></tr></thead>
+                <tbody>
+                @foreach (var route in Model.Routes)
+                {
+                    var boardingPointsTooltip = route.BoardingPoints.Count == 0
+                        ? "No boarding points configured"
+                        : string.Join(Environment.NewLine, route.BoardingPoints.Select((name, index) => $"{index + 1}. {name}"));
+                    <tr>
+                        <td data-label="Route name"><strong class="cell-primary">@route.Name</strong></td>
+                        <td data-label="Route details"><span class="cell-primary">@(route.StartLocation ?? "Not set") → @(route.EndLocation ?? "Not set")</span><button class="icon-button" type="button" title="@boardingPointsTooltip" aria-label="Boarding points for @route.Name"><svg aria-hidden="true"><use href="#icon-info" /></svg></button></td>
+                        <td data-label="Schedule"><span class="cell-primary">@(route.StartTime?.ToString("HH:mm") ?? "Not set") - @(route.EndTime?.ToString("HH:mm") ?? "Not set")</span><span class="cell-secondary">@(route.FrequencyDays ?? "Days not set")</span></td>
+                        <td data-label="Capacity">@route.Capacity</td>
+                        <td data-label="Status"><span class="request-status status-pill @(route.IsActive ? "status-approved" : "status-cancelled")">@(route.IsActive ? "Active" : "Inactive")</span></td>
+                        <td data-label="Approval status"><span class="request-status status-pill @(route.ApprovalStatus switch { "Pending" => "status-pending", "Approved" => "status-approved", "Rejected" => "status-rejected", _ => "status-cancelled" })">@route.ApprovalStatus</span></td>
+                        <td data-label="Actions" class="actions-column">
+                            <div class="request-actions">
+                                <a class="icon-button" asp-action="Form" asp-route-routeId="@route.Id" aria-label="Edit @route.Name" data-tooltip="Edit route"><svg aria-hidden="true"><use href="#icon-edit" /></svg></a>
+                                @if (route.IsActive)
+                                {
+                                    <button class="icon-button is-danger" type="button" data-deactivate-route data-route-id="@route.Id" data-route-name="@route.Name" aria-label="Deactivate @route.Name" data-tooltip="Deactivate route"><svg aria-hidden="true"><use href="#icon-cancel" /></svg></button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="table-pager">
+            <span>Showing @(((Model.Page - 1) * Model.PageSize) + 1) to @Math.Min(Model.Page * Model.PageSize, Model.TotalRoutes) of @Model.TotalRoutes records</span>
+            <nav aria-label="Table pagination">
+                @if (Model.Page > 1) { <a class="button small" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Previous</a> }
+                <span class="pager-current">Page @Model.Page of @Model.TotalPages</span>
+                @if (Model.Page < Model.TotalPages) { <a class="button small" asp-action="Index" asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Next</a> }
+            </nav>
+        </div>
+    }
 </section>
-@if (ViewBag.Error is string error) { <p class="validation" role="alert">@error</p> }
+
+<dialog class="panel route-deactivate-dialog" id="route-deactivate-dialog" aria-labelledby="route-deactivate-title" aria-describedby="route-deactivate-description">
+    <div class="panel-head"><h2 id="route-deactivate-title">Deactivate Route?</h2></div>
+    <div class="panel-body">
+        <p id="route-deactivate-description">@(User.IsInRole("Central Admin") ? "Deactivate this route? Its route, boarding points and mappings will be retained for existing records." : "Submit a request to deactivate this route? Central Admin approval is required; the route and its associated records will be retained.")</p>
+        <p><strong data-deactivate-name></strong></p>
+        <form asp-action="Submit" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="ChangeType" value="Cancel" />
+            <input type="hidden" name="RouteId" data-deactivate-id />
+            <div class="form-actions">
+                <button class="button" type="button" data-deactivate-cancel>Cancel</button>
+                <button class="button danger" type="submit">@(User.IsInRole("Central Admin") ? "Deactivate Route" : "Request Deactivation")</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-    <script src="~/js/route-proposal-days.js"></script>
     <script>
         (() => {
-            const changeType = document.getElementById('ChangeType');
-            const routeField = document.getElementById('existing-route-field');
-            const route = document.getElementById('RouteId');
-            const syncRouteField = () => {
-                const requiresRoute = changeType.value === 'Modify' || changeType.value === 'Cancel';
-                routeField.hidden = !requiresRoute;
-                routeField.style.display = requiresRoute ? 'grid' : 'none';
-                route.required = requiresRoute;
-                if (!requiresRoute) route.value = '';
-            };
-            changeType.addEventListener('change', syncRouteField);
-            syncRouteField();
+            const dialog = document.getElementById('route-deactivate-dialog');
+            document.querySelectorAll('[data-deactivate-route]').forEach(button => button.addEventListener('click', () => {
+                dialog.querySelector('[data-deactivate-id]').value = button.dataset.routeId;
+                dialog.querySelector('[data-deactivate-name]').textContent = button.dataset.routeName;
+                dialog.showModal();
+            }));
+            dialog.querySelector('[data-deactivate-cancel]').addEventListener('click', () => dialog.close());
         })();
     </script>
 }
