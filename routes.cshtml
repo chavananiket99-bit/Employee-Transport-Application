@@ -15,20 +15,6 @@
     </div>
 </div>
 
-<section class="panel report-filter-panel">
-    <form method="get" class="form-grid report-filters" id="report-filter-form">
-        <partial name="_ReportEntityFilter" model="Model.EntityFilter" />
-        <div class="field"><label for="search">Search</label><span class="search-field"><svg aria-hidden="true"><use href="#icon-search" /></svg><input id="search" name="search" value="@Model.Search" placeholder="Name or code" /></span></div>
-        <div class="field"><label for="active">Status</label><select id="active" name="active"><option value="">All</option><option value="true" selected="@(Model.Active == true)">Active</option><option value="false" selected="@(Model.Active == false)">Inactive</option></select></div>
-        <div class="field report-filter-actions">
-            <button class="button primary" type="submit">
-                <svg aria-hidden="true"><use href="#icon-filter" /></svg>
-                Apply filters
-            </button>
-        </div>
-    </form>
-</section>
-
 @if (Model.EntitySelectionRequired)
 {
     <p class="panel-note report-entity-note" role="status">
@@ -37,16 +23,42 @@
     </p>
 }
 
-<section class="panel report-results-panel">
+<section class="panel workbench-panel report-results-panel">
     <div class="panel-head">
         <h3>Results <span class="tab-count">@Model.Rows.Count</span></h3>
-        @* Submits the filter form above, so the export uses the current filters. *@
+        @* Submits the filter form below, so the export uses the current filters. *@
         <button class="icon-button report-export" type="submit" form="report-filter-form" name="export" value="csv" aria-label="Export CSV" data-tooltip="Export CSV">
             <svg aria-hidden="true"><use href="#icon-download" /></svg>
         </button>
     </div>
-    <div class="table-wrap">
-        <table class="status-table data-table report-table">
+
+    @* Same toolbar / table / pager structure as the Request workbench. Filters are applied on the server; paging runs in the browser. *@
+    <form method="get" class="form-inline filter-toolbar report-toolbar" id="report-filter-form" data-list-filters>
+        <partial name="_ReportEntityFilter" model="Model.EntityFilter" />
+        <label for="search" class="visually-hidden">Search</label>
+        <span class="search-field">
+            <svg aria-hidden="true"><use href="#icon-search" /></svg>
+            <input id="search" name="search" value="@Model.Search" placeholder="Search name or code" />
+        </span>
+        <label for="active" class="visually-hidden">Status</label>
+        <select id="active" name="active"><option value="">All statuses</option><option value="true" selected="@(Model.Active == true)">Active</option><option value="false" selected="@(Model.Active == false)">Inactive</option></select>
+        <button class="button small primary" type="submit">
+            <svg aria-hidden="true"><use href="#icon-filter" /></svg>
+            Apply filters
+        </button>
+        <a class="button small" asp-action="Routes" title="Reset Filters">Reset Filters</a>
+        <span class="toolbar-spacer"></span>
+        <label for="report-page-size" class="page-size-label">Rows per page</label>
+        <select id="report-page-size" class="page-size-select" data-list-page-size>
+            @foreach (var size in new[] { 10, 25, 50, 100 })
+            {
+                <option value="@size" selected="@(size == 10)">@size</option>
+            }
+        </select>
+    </form>
+
+    <div class="table-wrap status-table-wrap" role="region" aria-label="Routes report table" tabindex="0">
+        <table class="status-table data-table workbench-table report-table">
             <thead>
                 <tr><th scope="col">Name</th><th scope="col">Code</th><th scope="col">From</th><th scope="col">To</th><th scope="col" class="num">Capacity</th><th scope="col">Status</th></tr>
             </thead>
@@ -57,7 +69,7 @@
                 }
                 @foreach (var row in Model.Rows)
                 {
-                    <tr>
+                    <tr data-status-row="all">
                         <td data-label="Name"><strong class="cell-primary">@row.Name</strong></td>
                         <td data-label="Code"><span class="code-chip">@row.Code</span></td>
                         <td data-label="From">@row.StartLocation</td>
@@ -69,4 +81,83 @@
             </tbody>
         </table>
     </div>
+
+    @if (Model.Rows.Count > 0)
+    {
+        <div class="table-pager" data-list-pager>
+            <span>Showing <strong data-pager-range>1–@Math.Min(10, Model.Rows.Count)</strong> of <strong data-pager-total>@Model.Rows.Count</strong> records</span>
+            <nav aria-label="Routes report pages">
+                <button type="button" class="icon-button" data-pager-prev aria-label="Previous page" data-tooltip="Previous">
+                    <svg aria-hidden="true"><use href="#icon-arrow-left" /></svg>
+                </button>
+                <span class="pager-current" data-pager-current>Page 1 of 1</span>
+                <button type="button" class="icon-button" data-pager-next aria-label="Next page" data-tooltip="Next">
+                    <svg aria-hidden="true"><use href="#icon-arrow-right" /></svg>
+                </button>
+            </nav>
+        </div>
+    }
 </section>
+
+@section Scripts {
+    <script>
+        // Report results: client-side paging of the filtered rows (same toolbar/pager as the Request workbench).
+        (() => {
+            const form = document.querySelector('[data-list-filters]');
+            const pager = document.querySelector('[data-list-pager]');
+            if (!form || !pager) return;
+            const search = form.querySelector('[data-list-search]');
+            const status = form.querySelector('[data-list-status]');
+            const pageSize = form.querySelector('[data-list-page-size]');
+            const reset = form.querySelector('[data-list-reset]');
+            const rows = [...document.querySelectorAll('[data-status-row]')];
+            const empty = document.querySelector('[data-status-filter-empty]');
+            const range = pager.querySelector('[data-pager-range]');
+            const total = pager.querySelector('[data-pager-total]');
+            const current = pager.querySelector('[data-pager-current]');
+            const prev = pager.querySelector('[data-pager-prev]');
+            const next = pager.querySelector('[data-pager-next]');
+            const text = new Map(rows.map(row => [row, row.textContent.replace(/\s+/g, ' ').toLowerCase()]));
+            let page = 1;
+
+            const render = () => {
+                const term = (search?.value ?? '').trim().toLowerCase();
+                const key = status?.value ?? 'all';
+                const size = Number(pageSize?.value) || 10;
+                const matches = rows.filter(row => (key === 'all' || row.dataset.statusRow === key) && (!term || text.get(row).includes(term)));
+                const pages = Math.max(1, Math.ceil(matches.length / size));
+                page = Math.min(Math.max(1, page), pages);
+                const start = (page - 1) * size;
+                const visible = new Set(matches.slice(start, start + size));
+                rows.forEach(row => { row.hidden = !visible.has(row); });
+                if (empty) empty.hidden = matches.length > 0;
+                if (range) range.textContent = matches.length === 0 ? '0' : `${start + 1}–${Math.min(start + size, matches.length)}`;
+                if (total) total.textContent = String(matches.length);
+                if (current) current.textContent = `Page ${page} of ${pages}`;
+                const setDisabled = (button, disabled) => {
+                    if (!button) return;
+                    button.disabled = disabled;
+                    button.classList.toggle('disabled', disabled);
+                    button.setAttribute('aria-disabled', String(disabled));
+                };
+                setDisabled(prev, page <= 1);
+                setDisabled(next, page >= pages);
+            };
+
+            search?.addEventListener('input', () => { page = 1; render(); });
+            status?.addEventListener('change', () => { page = 1; render(); });
+            pageSize?.addEventListener('change', () => { page = 1; render(); });
+            reset?.addEventListener('click', () => {
+                if (search) search.value = '';
+                if (status) status.value = 'all';
+                if (pageSize) pageSize.value = '10';
+                page = 1;
+                render();
+                search?.focus();
+            });
+            prev?.addEventListener('click', () => { page--; render(); });
+            next?.addEventListener('click', () => { page++; render(); });
+            render();
+        })();
+    </script>
+}
