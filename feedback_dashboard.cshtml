@@ -1,33 +1,60 @@
 @model EmployeeTransportApplication.Models.FeedbackDashboardViewModel
-@using Microsoft.AspNetCore.Mvc.Rendering
 @{
     ViewData["Title"] = "Feedback management";
     IReadOnlyList<EmployeeTransportApplication.Models.TransportCase> tickets = ViewBag.Tickets;
     IReadOnlyDictionary<Guid, string> userNames = ViewBag.UserNames;
-    IReadOnlyList<SelectListItem> assignees = ViewBag.Assignees;
     var statuses = (string[])ViewBag.Statuses;
     var priorities = (string[])ViewBag.Priorities;
     var categories = (string[])ViewBag.Categories;
     var isCentralAdmin = User.IsInRole("Central Admin");
+
+    // Styling helpers only (pill colours).
+    static string PriorityTone(string? priority)
+    {
+        var v = (priority ?? string.Empty).ToLowerInvariant();
+        return v.Contains("critical") || v.Contains("urgent") || v.Contains("high") ? "high" : v.Contains("medium") || v.Contains("normal") ? "medium" : "low";
+    }
+    static string StatusTone(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "resolved" => "approved",
+        "closed" => "cancelled",
+        "rejected" => "rejected",
+        "open" or "new" => "pending",
+        _ => "waitlisted"
+    };
 }
 <section class="page-heading">
     <div><p class="eyebrow">Admin / Operations</p><h1>Feedback management</h1><p>Review, assign, escalate, and resolve employee feedback.</p></div>
 </section>
-@if (TempData["FeedbackMessage"] is string message) { <p class="success" role="status">@message</p> }
-@if (TempData["FeedbackError"] is string error) { <p class="validation" role="alert">@error</p> }
-<section class="summary-grid" aria-label="Feedback dashboard">
-    <article class="summary-card"><span>Total tickets</span><strong>@Model.TotalTickets</strong></article>
-    <article class="summary-card"><span>Open</span><strong>@Model.OpenTickets</strong></article>
-    <article class="summary-card"><span>Assigned</span><strong>@Model.AssignedTickets</strong></article>
-    <article class="summary-card"><span>Escalated</span><strong>@Model.EscalatedTickets</strong></article>
-    <article class="summary-card"><span>Resolved</span><strong>@Model.ResolvedTickets</strong></article>
-    <article class="summary-card"><span>Closed</span><strong>@Model.ClosedTickets</strong></article>
+@if (TempData["FeedbackMessage"] is string message)
+{
+    <p class="success" role="status">@message</p>
+}
+@if (TempData["FeedbackError"] is string error)
+{
+    <p class="validation" role="alert">@error</p>
+}
+
+<section class="panel kpi-panel feedback-kpis" aria-label="Feedback dashboard">
+    <div class="kpi-grid">
+        <article class="kpi kpi-blue"><span class="kpi-label">Total tickets</span><strong class="kpi-value">@Model.TotalTickets</strong></article>
+        <article class="kpi kpi-amber"><span class="kpi-label">Open</span><strong class="kpi-value">@Model.OpenTickets</strong></article>
+        <article class="kpi kpi-violet"><span class="kpi-label">Assigned</span><strong class="kpi-value">@Model.AssignedTickets</strong></article>
+        <article class="kpi kpi-red"><span class="kpi-label">Escalated</span><strong class="kpi-value">@Model.EscalatedTickets</strong></article>
+        <article class="kpi kpi-green"><span class="kpi-label">Resolved</span><strong class="kpi-value">@Model.ResolvedTickets</strong></article>
+        <article class="kpi kpi-gray"><span class="kpi-label">Closed</span><strong class="kpi-value">@Model.ClosedTickets</strong></article>
+    </div>
 </section>
+
 <div class="feedback-charts">
     @foreach (var chart in new[] { (Title: "Category wise", Rows: Model.ByCategory), (Title: "Priority wise", Rows: Model.ByPriority), (Title: "Status wise", Rows: Model.ByStatus), (Title: "Entity wise", Rows: Model.ByEntity) })
     {
-        <section class="panel chart-panel"><h2>@chart.Title</h2>
-            @if (chart.Rows.Count == 0) { <p>No ticket data.</p> }
+        <section class="panel chart-panel">
+            <h2>@chart.Title</h2>
+            @if (chart.Rows.Count == 0)
+            {
+                <p class="chart-empty">No ticket data.</p>
+            }
             @foreach (var row in chart.Rows)
             {
                 var width = Model.TotalTickets == 0 ? 0 : Math.Max(5, (int)Math.Round(row.Count * 100d / Model.TotalTickets));
@@ -36,51 +63,284 @@
         </section>
     }
 </div>
-<section class="panel">
-    <div class="panel-heading"><h2>Tickets</h2></div>
-    <form asp-action="FeedbackDashboard" method="get" class="filter-bar">
+
+<section class="panel feedback-tickets-panel">
+    <div class="panel-head"><h2>Tickets</h2></div>
+    <form asp-action="FeedbackDashboard" method="get" class="filter-bar feedback-filter-bar">
         @if (isCentralAdmin)
         {
-            <label>Entity<select name="entityId"><option value="">All entities</option>@foreach (var entity in (IEnumerable<EmployeeTransportApplication.Models.EntityMaster>)ViewBag.Entities) { <option value="@entity.Id" selected="@(ViewBag.SelectedEntityId == entity.Id)">@entity.Code</option> }</select></label>
+            <label>
+                Entity
+                <select name="entityId">
+                    <option value="">All entities</option>@foreach (var entity in (IEnumerable<EmployeeTransportApplication.Models.EntityMaster>)ViewBag.Entities) {
+                    <option value="@entity.Id" selected="@(ViewBag.SelectedEntityId == entity.Id)">@entity.Code</option>
+                }
+            </select>
+        </label>
+    }
+    <label>
+        Status
+        <select name="status">
+            <option value="">All statuses</option>@foreach (var item in statuses) {
+            <option value="@item" selected="@(ViewBag.SelectedStatus == item)">@item</option>
         }
-        <label>Status<select name="status"><option value="">All statuses</option>@foreach (var item in statuses) { <option value="@item" selected="@(ViewBag.SelectedStatus == item)">@item</option> }</select></label>
-        <label>Priority<select name="priority"><option value="">All priorities</option>@foreach (var item in priorities) { <option value="@item" selected="@(ViewBag.SelectedPriority == item)">@item</option> }</select></label>
-        <label>Category<select name="category"><option value="">All categories</option>@foreach (var item in categories) { <option value="@item" selected="@(ViewBag.SelectedCategory == item)">@item</option> }</select></label>
-        <button class="button secondary" type="submit">Filter</button>
-    </form>
-    @if (tickets.Count == 0) { <p>No feedback tickets match these filters.</p> }
-    else
-    {
-        <div class="table-scroll"><table><thead><tr><th>Ticket / Employee</th><th>Type &amp; Category</th><th>Subject</th><th>Priority / SLA</th><th>Status</th><th>Assign and update</th></tr></thead><tbody>
+    </select>
+</label>
+<label>
+    Priority
+    <select name="priority">
+        <option value="">All priorities</option>@foreach (var item in priorities) {
+        <option value="@item" selected="@(ViewBag.SelectedPriority == item)">@item</option>
+    }
+</select>
+</label>
+<label>
+    Category
+    <select name="category">
+        <option value="">All categories</option>@foreach (var item in categories) {
+        <option value="@item" selected="@(ViewBag.SelectedCategory == item)">@item</option>
+    }
+</select>
+</label>
+<button class="button secondary" type="submit">Filter</button>
+</form>
+    @if (tickets.Count == 0)
+{
+    <p class="inline-empty feedback-empty">No feedback tickets match these filters.</p>
+}
+else
+{
+    <div class="table-scroll">
+        <table class="status-table data-table feedback-admin-table">
+            <thead><tr><th>Ticket / Employee</th><th>Type &amp; Category</th><th>Subject</th><th>Priority / SLA</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+                @foreach (var ticket in tickets)
+                {
+                    <tr>
+                        <td data-label="Ticket / Employee">
+                            <a class="ticket-link" asp-controller="Feedback" asp-action="FeedbackDetails" asp-route-id="@ticket.TransportCaseId">@(ticket.TicketNumber ?? $"#{ticket.TransportCaseId}")</a>
+                            <small class="cell-secondary">@(userNames.TryGetValue(ticket.UserId, out var employeeName) ? employeeName : ticket.UserId.ToString())</small>
+                        </td>
+                        <td data-label="Type & Category"><span class="cell-primary">@ticket.CaseType</span><small class="cell-secondary">@ticket.Category</small></td>
+                        <td data-label="Subject" class="subject-cell">
+                            <span class="cell-clamp" title="@ticket.Subject">@ticket.Subject</span>
+                            @if (ticket.IsEscalated)
+                            {
+                                <small class="escalated-tag">Escalated</small>
+                            }
+                        </td>
+                        <td data-label="Priority / SLA">
+                            <span class="priority-pill priority-@PriorityTone(ticket.Priority)">@ticket.Priority</span>
+                            <small class="cell-secondary cell-nowrap">@(ticket.SLADeadline?.ToLocalTime().ToString("dd MMM HH:mm") ?? "—")</small>
+                        </td>
+                        <td data-label="Status"><span class="request-status status-pill status-@StatusTone(ticket.Status)">@ticket.Status</span></td>
+                        <td data-label="Action" class="feedback-action-cell">
+                            <button type="button"
+                                    class="button small secondary feedback-action-btn"
+                                    data-dialog-id="feedback-dialog-@ticket.TransportCaseId"
+                                    aria-label="Update ticket @ticket.TicketNumber">
+                                Update
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
         @foreach (var ticket in tickets)
         {
-            <tr>
-                <td><a asp-controller="Feedback" asp-action="FeedbackDetails" asp-route-id="@ticket.TransportCaseId">@(ticket.TicketNumber ?? $"#{ticket.TransportCaseId}")</a><br /><small>@(userNames.TryGetValue(ticket.UserId, out var employeeName) ? employeeName : ticket.UserId.ToString())</small></td>
-                <td>@ticket.CaseType<br /><small>@ticket.Category</small></td>
-                <td>@ticket.Subject<br /><small>@(ticket.IsEscalated ? "Escalated" : "")</small></td>
-                <td>@ticket.Priority<br /><small>@(ticket.SLADeadline?.ToLocalTime().ToString("dd MMM HH:mm") ?? "—")</small></td>
-                <td>@ticket.Status</td>
-                <td>
-                    <form asp-action="Update" method="post" class="feedback-update-form">
-                        @Html.AntiForgeryToken()<input type="hidden" name="id" value="@ticket.TransportCaseId" />
-                        <label class="field" for="assignee-@ticket.TransportCaseId">Assignee
-                            <select id="assignee-@ticket.TransportCaseId" name="assignedTo"><option value="">Unassigned</option>@foreach (var assignee in assignees) { <option value="@assignee.Value" selected="@(assignee.Value == ticket.AssignedTo?.ToString())">@assignee.Text</option> }</select>
-                        </label>
-                        <label class="field" for="status-@ticket.TransportCaseId">Status
-                            <select id="status-@ticket.TransportCaseId" name="status">@foreach (var item in statuses) { <option value="@item" selected="@(ticket.Status == item)">@item</option> }</select>
-                        </label>
-                        <label class="field form-span" for="remarks-@ticket.TransportCaseId">Remarks (optional)
-                            <input id="remarks-@ticket.TransportCaseId" name="remarks" maxlength="2000" />
-                        </label>
-                        <div class="form-actions form-span"><button class="button small" type="reset">Cancel</button><button class="button small primary" type="submit">Save</button></div>
+            <dialog id="feedback-dialog-@ticket.TransportCaseId"
+                    class="feedback-modal"
+                    aria-labelledby="feedback-title-@ticket.TransportCaseId">
+
+                <div class="feedback-modal-header">
+                    <div>
+                        <h2 id="feedback-title-@ticket.TransportCaseId">
+                            Update Feedback
+                        </h2>
+                        <p>Review and update ticket details</p>
+                    </div>
+
+                    <button type="button"
+                            class="feedback-modal-close"
+                            data-close-dialog
+                            aria-label="Close popup">
+                        &times;
+                    </button>
+                </div>
+
+                <div class="feedback-modal-body">
+
+                    <div class="feedback-info-grid">
+
+                        <div class="feedback-info-item">
+                            <span>Ticket Number</span>
+                            <strong>
+                                @(ticket.TicketNumber ?? $"#{ticket.TransportCaseId}")
+                            </strong>
+                        </div>
+
+                        <div class="feedback-info-item">
+                            <span>Employee</span>
+                            <strong>
+                                @(userNames.TryGetValue(ticket.UserId, out var name)
+                                    ? name
+                                    : ticket.UserId.ToString())
+                            </strong>
+                        </div>
+
+                        <div class="feedback-info-item">
+                            <span>Category</span>
+                            <strong>@ticket.Category</strong>
+                        </div>
+
+                        <div class="feedback-info-item">
+                            <span>Priority</span>
+                            <strong>@ticket.Priority</strong>
+                        </div>
+
+                        <div class="feedback-info-item">
+                            <span>Current Status</span>
+                            <strong>@ticket.Status</strong>
+                        </div>
+
+                        <div class="feedback-info-item">
+                            <span>Case Type</span>
+                            <strong>@ticket.CaseType</strong>
+                        </div>
+
+                    </div>
+
+                    <div class="feedback-subject">
+                        <span>Subject</span>
+                        <p>@ticket.Subject</p>
+                    </div>
+
+                    <form asp-action="Update"
+                          method="post"
+                          class="feedback-modal-form">
+
+                        @Html.AntiForgeryToken()
+
+                        <input type="hidden"
+                               name="id"
+                               value="@ticket.TransportCaseId" />
+
+                        <div class="feedback-form-group">
+                            <label for="modal-status-@ticket.TransportCaseId">
+                                Update Status
+                            </label>
+
+                            <select id="modal-status-@ticket.TransportCaseId"
+                                    name="status"
+                                    required>
+
+                                @foreach (var item in statuses)
+                                {
+                                    <option value="@item"
+                                            selected="@(ticket.Status == item)">
+                                        @item
+                                    </option>
+                                }
+
+                            </select>
+                        </div>
+
+                        <div class="feedback-form-group">
+                            <label for="modal-remarks-@ticket.TransportCaseId">
+                                Remarks (optional)
+                            </label>
+
+                            <textarea id="modal-remarks-@ticket.TransportCaseId"
+                                      name="remarks"
+                                      maxlength="2000"
+                                      rows="3"
+                                      placeholder="Enter remarks..."></textarea>
+                        </div>
+
+                        <div class="feedback-modal-footer">
+
+                            <button type="button"
+                                    class="button secondary"
+                                    data-close-dialog>
+                                Cancel
+                            </button>
+
+                            <button type="submit"
+                                    class="button primary">
+                                Save Changes
+                            </button>
+
+                        </div>
+
                     </form>
-                    @if (!ticket.IsEscalated && ticket.Status is not ("Resolved" or "Closed" or "Rejected"))
+
+                    @if (!ticket.IsEscalated &&
+                         ticket.Status is not ("Resolved" or "Closed" or "Rejected"))
                     {
-                        <form asp-action="Escalate" method="post">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@ticket.TransportCaseId" /><button class="button small secondary" type="submit">Escalate</button></form>
+                        <form asp-action="Escalate"
+                              method="post"
+                              class="feedback-escalate-form">
+
+                            @Html.AntiForgeryToken()
+
+                            <input type="hidden"
+                                   name="id"
+                                   value="@ticket.TransportCaseId" />
+
+                            <button type="submit"
+                                    class="button small secondary">
+                                Escalate Ticket
+                            </button>
+
+                        </form>
                     }
-                </td>
-            </tr>
+
+                </div>
+            </dialog>
         }
-        </tbody></table></div>
-    }
+    </div>
+}
 </section>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        document.querySelectorAll(".feedback-action-btn")
+            .forEach(button => {
+
+                button.addEventListener("click", function () {
+
+                    const dialogId = this.dataset.dialogId;
+                    const dialog = document.getElementById(dialogId);
+
+                    if (dialog && !dialog.open) {
+                        dialog.showModal();
+                    }
+
+                });
+
+            });
+
+        document.querySelectorAll(".feedback-modal")
+            .forEach(dialog => {
+
+                dialog.querySelectorAll("[data-close-dialog]")
+                    .forEach(button => {
+
+                        button.addEventListener("click", function () {
+                            dialog.close();
+                        });
+
+                    });
+
+                dialog.addEventListener("click", function (event) {
+
+                    if (event.target === dialog) {
+                        dialog.close();
+                    }
+
+                });
+
+            });
+
+    });
+</script>
