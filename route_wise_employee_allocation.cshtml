@@ -1,0 +1,94 @@
+@model EmployeeTransportApplication.Models.RouteWiseEmployeeAllocationReportViewModel
+@{
+    ViewData["Title"] = "Route-wise Employee Allocation Report";
+    var resultCount = Model.Groups.Sum(group => group.Employees.Count);
+}
+<div class="page-top">
+    <div>
+        <div class="breadcrumb">Reports / Route-wise Employee Allocation</div>
+        <h1>Route-wise Employee Allocation Report</h1>
+        <div class="page-description">Current active employee allocations grouped by route, with capacity and seat availability.</div>
+    </div>
+    <a class="button" asp-controller="Reports" asp-action="Index">Back to reports</a>
+</div>
+<section class="panel">
+    <div class="panel-body">
+        <form method="get" asp-action="RouteWiseEmployeeAllocation" class="form-grid report-filters">
+            <partial name="_ReportEntityFilter" model="Model.EntityFilter" />
+            <div class="field">
+                <label for="routeId">Route</label>
+                <select id="routeId" name="routeId">
+                    <option value="">All routes</option>
+                    @foreach (var route in Model.Routes)
+                    {
+                        <option value="@route.Id" selected="@(route.Id == Model.RouteId)">@route.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="employee">Employee ID / Name</label>
+                <input id="employee" name="employee" value="@Model.Employee" maxlength="100" />
+            </div>
+            <div class="field">
+                <label for="boardingPointId">Boarding Point</label>
+                <select id="boardingPointId" name="boardingPointId">
+                    <option value="">All boarding points</option>
+                    @foreach (var point in Model.BoardingPoints)
+                    {
+                        <option value="@point.Id" selected="@(point.Id == Model.BoardingPointId)">@point.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field report-filter-actions">
+                <button class="button primary" type="submit">Apply filters</button>
+                <button class="button" type="submit" name="export" value="xlsx">Export Excel</button>
+                <button class="button" type="submit" name="export" value="csv">Export CSV</button>
+            </div>
+        </form>
+    </div>
+</section>
+@if (Model.EntitySelectionRequired)
+{
+    <p class="page-description" role="status">Select an entity using the entity switcher in the header to view allocations.</p>
+}
+<p class="page-description">Employees shown (@resultCount)</p>
+@if (Model.Groups.Count == 0)
+{
+    <section class="panel"><div class="panel-body">No current active allocations match the selected filters.</div></section>
+}
+@foreach (var group in Model.Groups)
+{
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h3>@group.Entity / @group.RouteName</h3>
+                <div class="panel-caption">@group.EmployeeCount employees shown · Capacity @group.RouteCapacity · Occupied @group.OccupiedSeats · Available @group.AvailableSeats</div>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Employee ID</th>
+                        <th scope="col">Employee Name</th>
+                        <th scope="col">Boarding Point</th>
+                        <th scope="col">Allocation Date</th>
+                        <th scope="col">Allocation Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var employee in group.Employees)
+                    {
+                        <tr>
+                            <td>@employee.EmployeeId</td>
+                            <td>@employee.EmployeeName</td>
+                            <td>@employee.BoardingPoint</td>
+                            <td>@employee.AllocationDate.ToString("yyyy-MM-dd")</td>
+                            <td>@employee.AllocationStatus</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
